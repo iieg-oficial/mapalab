@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Optional
+from typing import Optional, Union
 
 from pydantic import Field
 
@@ -12,10 +12,9 @@ from app.services.layer_tree_service import get_cached_state
 from servers.busqueda import buscar, indice_de_capas
 from servers.estadisticas import layer_stats as _layer_stats
 from servers.layers import describe_layer as _describe_layer
+from servers.municipios import con_bbox, list_municipios, resolve_municipios
 from servers.resolve import (
     MAX_REFERENCIA,
-    list_municipios,
-    resolve_municipios,
     search_by_theme,
 )
 from servers.servidor import LECTURA, TIMEOUT_TOOL_S, como_error_de_tool, mcp
@@ -76,17 +75,20 @@ def search_layers(
 
 @mcp.tool(title='Municipios de Jalisco', annotations=LECTURA, timeout=TIMEOUT_TOOL_S)
 def municipios(
-    query: str = Field(default='', max_length=80, description="Texto o clave parcial. Ej: 'guadalajara', 'tonala', '14039'. Sin acentos también funciona. Vacío = los 125."),
+    query: str = Field(default='', max_length=80, description="Texto o clave parcial. Ej: 'guadalajara', 'tonala', '14039', '039'. Sin acentos también funciona. Vacío = los 125."),
     limit: Optional[int] = Field(default=None, ge=1, le=200, description='Máximo de resultados. Sin él: 50 con query, los 125 sin query.'),
+    bbox: bool = Field(default=False, description='Agrega a cada municipio su caja [xmin, ymin, xmax, ymax] en EPSG:4326. Hasta 25 municipios por llamada.'),
 ) -> dict:
     """Lista o busca municipios de Jalisco con su clave INEGI de 5 dígitos.
 
-    El nombre completo o la clave se aceptan en el parámetro `municipio` de los demás tools.
-    Devuelve {items: [{clave, nombre, region, areaKm2, areaHa}], count}.
+    El nombre completo o la clave (5 dígitos o solo los 3 del municipio: '039') se aceptan en el parámetro `municipio` de los demás tools.
+    Devuelve {items: [{clave, nombre, region, areaKm2, areaHa, bbox?}], count}. Con `bbox=true` cada item trae su
+    caja [xmin, ymin, xmax, ymax] en EPSG:4326 (lon/lat).
 
     Ejemplos:
     1) Todos:      municipios()
     2) Por nombre: municipios(query="zapotlan")
+    3) Con caja:   municipios(query="zapopan", bbox=True)
     """
     q = (query or '').strip()
     with como_error_de_tool():
@@ -95,6 +97,8 @@ def municipios(
             matches = todos[:limit] if limit else todos
         else:
             matches = resolve_municipios(query=q, limit=limit or 50)
+        if bbox:
+            matches = con_bbox(matches)
     return {'items': matches, 'count': len(matches)}
 
 
@@ -107,8 +111,9 @@ def describe_layer(
     Devuelve {id, label, path, capabilities, descripcion, fuentes, metodologia, frecuencia, fecha_ultima,
     metadato_archivos, numeralia, pie_numeralia, periodicidad, resuelto_de?}.
 
-    - `capabilities` = {temporal, hasMunicipio, municipioField?, descargable, consultableWfs}: dice si se
-      puede filtrar por municipio o por año.
+    - `capabilities` = {temporal, hasMunicipio, municipioField?, municipioFieldType?, descargable, consultableWfs}: dice si se
+      puede filtrar por municipio o por año. `municipioFieldType` es 'clave' o 'nombre': lo que guarda el campo. Sin
+      `municipioField`, el filtro usa la caja del municipio.
     - `periodicidad` = {años, meses}: elige un año de `años` antes de filtrar por fecha.
     - `resuelto_de` aparece cuando lo que pasaste no era el id exacto.
 
@@ -123,7 +128,8 @@ def describe_layer(
 @mcp.tool(title='Tabla de una capa', annotations=LECTURA, timeout=TIMEOUT_TOOL_S)
 def layer_table(
     layer: str = Field(max_length=MAX_REFERENCIA, description=ID_CAPA),
-    municipio: Optional[str] = Field(default=None, max_length=80, description="Nombre o clave de municipio. Ej: 'Guadalajara' o '14039'."),
+    municipio: Optional[Union[str, int]] = Field(default=None, max_length=80, description="Nombre o clave de municipio. Ej: 'Guadalajara', '14039' o '039'."),
+    municipios: Optional[list[Union[str, int]]] = Field(default=None, max_length=125, description="Grupo de municipios (nombres o claves) en lugar de 'municipio'. Ej: ['Guadalajara', 'Zapopan']."),
     year: Optional[str] = Field(default=None, max_length=4, description="Año de 4 dígitos, validado contra la periodicidad. Ej: '2024'."),
     month: Optional[int] = Field(default=None, ge=1, le=12, description="Mes (1-12). Solo vale con 'year'."),
     filtros: Optional[list[FiltroTabla]] = Field(default=None, max_length=5, description='Hasta 5 condiciones sobre campos de la capa, unidas con AND.'),
@@ -152,6 +158,7 @@ def layer_table(
             municipio=municipio,
             year=year,
             month=month,
+            municipios=municipios,
             filtros=[f.model_dump() for f in filtros or []],
             columnas=columnas,
             orden=orden,
@@ -167,7 +174,8 @@ def layer_stats(
     layer: str = Field(max_length=MAX_REFERENCIA, description=ID_CAPA),
     field: Optional[str] = Field(default=None, max_length=64, description='Campo numérico para suma y promedio. Si no existe, el error lista los posibles.'),
     group_by: Optional[str] = Field(default=None, max_length=64, description='Campo de texto para contar por clase. Con `field`, también suma y promedio por clase.'),
-    municipio: Optional[str] = Field(default=None, max_length=80, description="Municipio para acotar. Ej: 'Zapopan'. La capa debe soportarlo."),
+    municipio: Optional[Union[str, int]] = Field(default=None, max_length=80, description="Municipio para acotar. Ej: 'Zapopan'. La capa debe soportarlo."),
+    municipios: Optional[list[Union[str, int]]] = Field(default=None, max_length=125, description="Grupo de municipios (nombres o claves) en lugar de 'municipio'. Ej: ['Guadalajara', 'Zapopan']."),
     year: Optional[str] = Field(default=None, max_length=4, description="Año de 4 dígitos, validado contra la periodicidad. Ej: '2024'."),
     month: Optional[int] = Field(default=None, ge=1, le=12, description="Mes (1-12). Solo vale con 'year'."),
     top: int = Field(default=10, ge=1, le=25, description='Cuántas clases devolver con group_by; el resto va en `otras`.'),
@@ -175,6 +183,7 @@ def layer_stats(
     """Cifras de una capa sin descargar sus elementos: conteo, suma, promedio y reparto por clase.
 
     Devuelve {layer, filtros, conteo, campo?, suma?, promedio?, agrupado_por?, clases?, otras?, sin_valor?}.
+    Si `group_by` es el campo de municipio de la capa, cada clase trae también `clave` y `nombre`.
     Lo calcula GeoServer; los resultados se guardan 10 minutos.
 
     Ejemplos:
@@ -185,4 +194,4 @@ def layer_stats(
     5) Un mes:              layer_stats(layer="homicidio_doloso", year="2025", month=3)
     """
     with como_error_de_tool():
-        return _layer_stats(layer=layer, field=field, group_by=group_by, municipio=municipio, year=year, month=month, top=top)
+        return _layer_stats(layer=layer, field=field, group_by=group_by, municipio=municipio, municipios=municipios, year=year, month=month, top=top)

@@ -2,6 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
+import servers.municipios as municipios
 import servers.resolve as resolve
 
 ARBOL = [
@@ -27,8 +28,8 @@ def catalogo(mock_mapalab_db, monkeypatch):
     monkeypatch.setattr(resolve, 'get_cached_state', lambda: {'tree': ARBOL})
     monkeypatch.setattr(resolve.LayersRepository, 'find_layer_by_slug_or_alias', lambda session, ref: None)
     monkeypatch.setattr(resolve.LayersRepository, 'search_layers', lambda session, ref, limit=50: busqueda['filas'])
-    resolve._municipios_cache.clear()
-    monkeypatch.setattr(resolve, '_todos_los_municipios', lambda: MUNICIPIOS)
+    municipios._municipios_cache.clear()
+    monkeypatch.setattr(municipios, '_todos_los_municipios', lambda: MUNICIPIOS)
     return busqueda
 
 
@@ -70,12 +71,12 @@ def test_capa_inexistente(catalogo):
 
 @pytest.mark.parametrize('texto,clave', [('Tonala', '14101'), ('guadalajara', '14039'), ('14124', '14124'), ('zapotlán el grande', '14023')])
 def test_municipio_sin_acentos_y_por_clave(catalogo, texto, clave):
-    assert resolve.resolver_municipio(texto)['clave'] == clave
+    assert municipios.resolver_municipio(texto)['clave'] == clave
 
 
 def test_municipio_ambiguo_lista_las_opciones(catalogo):
     with pytest.raises(ValueError, match='varios municipios: Zapotlán el Grande'):
-        resolve.resolver_municipio('Zapotlan')
+        municipios.resolver_municipio('Zapotlan')
 
 
 @pytest.fixture
@@ -121,3 +122,33 @@ def test_raster_toma_la_periodicidad_del_arbol(monkeypatch):
 def test_capa_time_recibe_el_instante_y_no_cql(monkeypatch, month, instante):
     monkeypatch.setattr(resolve.PeriodicityService, 'get_periodicities_batch', lambda llaves: {})
     assert resolve.filtro_de_fecha(RASTER, '2025', month) == instante
+
+
+@pytest.mark.parametrize('texto', ['039', '39', 39, '14039', ' 039 '])
+def test_municipio_por_clave_corta_o_entera(catalogo, texto):
+    assert municipios.resolver_municipio(texto)['clave'] == '14039'
+
+
+def test_clave_corta_inexistente_falla(catalogo):
+    with pytest.raises(ValueError, match='No se encontró'):
+        municipios.resolver_municipio('999')
+
+
+def test_resolver_municipios_acepta_uno_o_grupo_sin_repetir(catalogo):
+    assert [m['clave'] for m in municipios.resolver_municipios(municipios=['39', 'Tonalá', '14039'])] == ['14039', '14101']
+    assert municipios.resolver_municipios() == []
+    with pytest.raises(ValueError, match='no ambos'):
+        municipios.resolver_municipios('39', ['101'])
+
+
+def test_municipio_por_valor_acepta_clave_o_nombre(catalogo):
+    assert municipios.municipio_por_valor('14101')['nombre'] == 'Tonalá'
+    assert municipios.municipio_por_valor('tonala')['clave'] == '14101'
+    assert municipios.municipio_por_valor('Narnia') is None
+
+
+def test_con_bbox_agrega_la_caja_y_limita(catalogo, monkeypatch):
+    monkeypatch.setattr(municipios, 'bbox_de_municipios', lambda claves, srid=4326: [1.0, 2.0, 3.0, 4.0])
+    assert municipios.con_bbox(MUNICIPIOS[:1])[0]['bbox'] == [1.0, 2.0, 3.0, 4.0]
+    with pytest.raises(ValueError, match='hasta 25'):
+        municipios.con_bbox(MUNICIPIOS * 7)

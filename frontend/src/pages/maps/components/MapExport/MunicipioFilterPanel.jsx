@@ -5,7 +5,7 @@ import ScrollContainer from '@components/ScrollContainer';
 import PanelHoja from '@components/PanelHoja';
 import Segmented from '@components/Segmented';
 import { useDebounce } from '@hooks/useDebounce';
-import { SCOPE_TYPES, ZMG_LABEL } from '@pages/maps/hooks/useMunicipioMode';
+import { SCOPE_TYPES, ZMG_LABEL, ZMG_CLAVES } from '@pages/maps/hooks/useMunicipioMode';
 
 const TABS = [
     { id: SCOPE_TYPES.MUNICIPIO, label: 'Municipios', titulo: 'Vista por municipio', tooltip: 'Enfoca el mapa en uno o varios municipios' },
@@ -18,19 +18,19 @@ const normalize = (str) => String(str || '')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase();
 
-const Opcion = ({ label, detalle, meta, checked, onSelect, onQuitar, itemRef, multilinea = false }) => (
+const Opcion = ({ label, detalle, meta, checked, onSelect, onQuitar, itemRef, multilinea = false, multiple = false }) => (
     <div
         ref={itemRef}
         className={[
             'w-full flex items-center gap-1 rounded-lg transition group',
-            checked
+            checked && !multiple
                 ? 'sticky top-0 bottom-0 z-10 bg-[#FFF3E6] shadow-[0_2px_8px_#1A26641A]'
-                : 'hover:bg-orange/10',
+                : checked ? 'bg-[#FFF3E6]' : 'hover:bg-orange/10',
         ].join(' ')}
     >
         <button
             type="button"
-            role="radio"
+            role={multiple ? 'checkbox' : 'radio'}
             aria-checked={checked}
             onClick={onSelect}
             className="flex-1 min-w-0 flex items-center gap-2 px-2 py-1.5 text-left cursor-pointer"
@@ -62,8 +62,8 @@ const Opcion = ({ label, detalle, meta, checked, onSelect, onQuitar, itemRef, mu
 
 const MunicipioFilterPanel = ({ municipioMode, onClose }) => {
     const {
-        active, scope, allMunicipios, regiones,
-        listLoading, geomLoading, error, loadList, exit, setScope,
+        active, scope, selected, allMunicipios, regiones,
+        listLoading, geomLoading, error, loadList, exit, setScope, setMunicipios,
     } = municipioMode;
 
     const [searchQuery, setSearchQuery] = useState('');
@@ -71,6 +71,7 @@ const MunicipioFilterPanel = ({ municipioMode, onClose }) => {
         active && scope?.type ? scope.type : SCOPE_TYPES.MUNICIPIO
     ));
     const debouncedQuery = useDebounce(searchQuery, 300);
+    const [busqueda, setBusqueda] = useState('');
     const seleccionadoRef = useRef(null);
 
     useEffect(() => {
@@ -82,7 +83,11 @@ const MunicipioFilterPanel = ({ municipioMode, onClose }) => {
         seleccionadoRef.current.scrollIntoView({ block: 'center' });
     }, [allMunicipios, regiones, tab]);
 
-    const q = normalize(debouncedQuery);
+    useEffect(() => {
+        setBusqueda(debouncedQuery);
+    }, [debouncedQuery]);
+
+    const q = normalize(busqueda);
 
     const filteredRegiones = useMemo(() => (
         !q ? regiones : regiones.filter(r => normalize(r.nombre).includes(q))
@@ -91,9 +96,22 @@ const MunicipioFilterPanel = ({ municipioMode, onClose }) => {
         !q ? allMunicipios : allMunicipios.filter(m => normalize(m.nombre).includes(q) || String(m.clave).includes(q))
     ), [allMunicipios, q]);
 
-    const esActivo = (tipo, valor) => active && scope?.type === tipo && String(scope.value) === String(valor);
+    const esActivo = (tipo, valor) => {
+        if (!active || scope?.type !== tipo) return false;
+        if (tipo === SCOPE_TYPES.ZMG) return true;
+        if (tipo === SCOPE_TYPES.MUNICIPIO) return (selected || []).includes(String(valor));
+        return String(scope.value) === String(valor);
+    };
 
     const alternar = (tipo, valor) => {
+        if (tipo === SCOPE_TYPES.MUNICIPIO) {
+            const base = active && scope?.type === tipo ? selected : [];
+            const clave = String(valor);
+            const siguiente = base.includes(clave) ? base.filter(c => c !== clave) : [...base, clave];
+            if (siguiente.length === 0) exit();
+            else setMunicipios(siguiente);
+            return;
+        }
         if (esActivo(tipo, valor)) {
             exit();
             return;
@@ -101,12 +119,14 @@ const MunicipioFilterPanel = ({ municipioMode, onClose }) => {
         setScope(tipo, valor);
     };
 
+    const multiple = tab === SCOPE_TYPES.MUNICIPIO;
+
     const opciones = useMemo(() => {
         if (tab === SCOPE_TYPES.ZMG) {
             return [{
                 key: ZMG_LABEL,
                 label: 'ZMG — Zona Metropolitana de Guadalajara',
-                detalle: 'Guadalajara, Zapopan, Tlaquepaque, Tonalá y 5 municipios más',
+                detalle: `Guadalajara, Zapopan, Tlaquepaque, Tonalá y ${ZMG_CLAVES.length - 4} municipios más`,
                 valor: ZMG_LABEL,
             }];
         }
@@ -119,6 +139,8 @@ const MunicipioFilterPanel = ({ municipioMode, onClose }) => {
             key: String(m.clave), label: m.nombre, meta: String(m.clave), valor: String(m.clave),
         }));
     }, [tab, filteredRegiones, filteredMunicipios]);
+
+    const primerActivo = opciones.find(op => esActivo(tab, op.valor))?.valor;
 
     const buscable = tab !== SCOPE_TYPES.ZMG;
 
@@ -137,6 +159,7 @@ const MunicipioFilterPanel = ({ municipioMode, onClose }) => {
                             type="text"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
+                            onKeyDown={(e) => { if (e.key === 'Enter') setBusqueda(searchQuery); }}
                             placeholder={tab === SCOPE_TYPES.REGION ? 'Buscar región' : 'Buscar municipio'}
                             className="
                             w-full py-4 pl-4 pr-14 border-none bg-[#EAEFFA] rounded-lg
@@ -147,6 +170,7 @@ const MunicipioFilterPanel = ({ municipioMode, onClose }) => {
                         />
                         <button
                             type="button"
+                            onClick={() => setBusqueda(searchQuery)}
                             className="absolute right-0 top-1/2 -translate-y-1/2 h-full w-12.75 bg-purple-deep rounded-r-lg flex items-center justify-center"
                             aria-label="Buscar"
                         >
@@ -179,14 +203,19 @@ const MunicipioFilterPanel = ({ municipioMode, onClose }) => {
 
             <div className="relative flex flex-1 min-h-0 bg-white rounded-[7px] p-2">
                 <ScrollContainer className="flex-1 min-h-0" showMask={false}>
-                    {opciones.length === 0 && !listLoading && (
+                    {allMunicipios.length === 0 && !error && (
+                        <div className="flex justify-center py-6">
+                            <Loading visible={true} size="w-6 h-6" border="border-2" />
+                        </div>
+                    )}
+                    {opciones.length === 0 && allMunicipios.length > 0 && !listLoading && !error && (
                         <div className="text-center py-6">
                             <p className="text-[13px]/[19px] font-garet font-medium text-graphite">
-                                Sin coincidencias para <span className="font-bold text-purple">&quot;{debouncedQuery}&quot;</span>
+                                Sin coincidencias para <span className="font-bold text-purple">&quot;{busqueda}&quot;</span>
                             </p>
                         </div>
                     )}
-                    <div role="radiogroup" aria-label={TABS.find(t => t.id === tab)?.label} className="space-y-0.5">
+                    <div role={multiple ? 'group' : 'radiogroup'} aria-label={TABS.find(t => t.id === tab)?.label} className="space-y-0.5">
                         {opciones.map(op => {
                             const checked = esActivo(tab, op.valor);
                             return (
@@ -196,10 +225,11 @@ const MunicipioFilterPanel = ({ municipioMode, onClose }) => {
                                     detalle={op.detalle}
                                     meta={op.meta}
                                     checked={checked}
-                                    itemRef={checked ? seleccionadoRef : null}
+                                    itemRef={op.valor === primerActivo ? seleccionadoRef : null}
                                     multilinea={tab === SCOPE_TYPES.ZMG}
+                                    multiple={multiple}
                                     onSelect={() => alternar(tab, op.valor)}
-                                    onQuitar={exit}
+                                    onQuitar={multiple ? () => alternar(tab, op.valor) : exit}
                                 />
                             );
                         })}

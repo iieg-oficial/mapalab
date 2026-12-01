@@ -36,15 +36,16 @@ export const useMunicipioFit = ({ municipioMode, mapRef, paneMapInstances, swipe
         }
         const geomItems = (municipioMode.geometries || []).filter(g => g?.geometry);
         if (geomItems.length === 0) return;
-        const selectedSorted = (municipioMode.selected || []).map(String).slice().sort();
+        if (municipioMode.geomLoading) return;
+        const selectedSet = new Set((municipioMode.selected || []).map(String));
         const geomClavesSorted = geomItems.map(g => String(g.clave)).slice().sort();
-        if (selectedSorted.join(',') !== geomClavesSorted.join(',')) return;
+        if (!geomClavesSorted.every(clave => selectedSet.has(clave))) return;
         const key = geomClavesSorted.join(',');
         if (lastFittedSelectionRef.current === key) return;
         if (centerOnSelection()) {
             lastFittedSelectionRef.current = key;
         }
-    }, [municipioMode.active, municipioMode.geometries, municipioMode.selected, centerOnSelection]);
+    }, [municipioMode.active, municipioMode.geometries, municipioMode.geomLoading, municipioMode.selected, centerOnSelection]);
 
     return centerOnSelection;
 };

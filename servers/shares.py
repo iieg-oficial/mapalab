@@ -17,19 +17,18 @@ from servers.blindaje import (
     vista3d_a_payload,
 )
 from servers.busqueda import buscar, indice_de_capas
-from servers.compartidos import _persist_share, create_single_share, create_swipe_share
+from servers.compartidos import _con_aviso, _persist_share, create_single_share, create_swipe_share
 from servers.layers import filtro_de_municipio
+from servers.municipios import resolver_municipios
 from servers.resolve import (
     _resolve_layer_fuzzy,
     filtro_de_fecha,
     periodicidad_detallada,
-    resolver_municipio,
     search_by_theme,
 )
 
 MAX_PALABRAS_BUSQUEDA = 8
 MAX_BUSQUEDA = 200
-MAX_MUNICIPIOS = 125
 
 __all__ = ['_persist_share', 'create_map', 'create_swipe']
 
@@ -54,14 +53,8 @@ def _nodo(entry: dict) -> Optional[dict]:
     return (resuelta or {}).get('node')
 
 
-def _municipios(municipio: Optional[str], municipios: Optional[list[str]] = None) -> list[dict]:
-    if municipio and municipios:
-        raise ValueError("Pasa 'municipio' (uno) O 'municipios' (grupo), no ambos.")
-    textos = [municipio] if municipio else list(municipios or [])
-    if len(textos) > MAX_MUNICIPIOS:
-        raise ValueError(f"'municipios' admite hasta {MAX_MUNICIPIOS}.")
-    items = [resolver_municipio(str(texto)) for texto in textos if str(texto).strip()]
-    return list({item['clave']: item for item in items}.values())
+def _municipios(municipio: Optional[str | int], municipios: Optional[list[str | int]] = None) -> list[dict]:
+    return resolver_municipios(municipio, municipios)
 
 
 def _seleccion(items: list[dict]) -> Optional[dict]:
@@ -72,18 +65,28 @@ def _estadisticas(abrir: bool, capa: Optional[str]) -> Optional[dict]:
     return {'capa': capa} if abrir and capa else None
 
 
-def _aplicar_municipio(entries: list[dict], items: list[dict]) -> None:
+def _aplicar_municipio(entries: list[dict], items: list[dict]) -> list[str]:
     if not items:
-        return
-    aplicadas = 0
+        return []
+    sin_filtro: list[str] = []
     for entry in entries:
         node = _nodo(entry)
         filtro = filtro_de_municipio(node, items) if node else None
         if filtro:
             entry['filters'] = {**entry.get('filters', {}), 'municipio': filtro}
-            aplicadas += 1
-    if not aplicadas:
+        else:
+            sin_filtro.append(entry['slug'])
+    if len(sin_filtro) == len(entries):
         raise ValueError("Ninguna capa del mapa se puede filtrar por municipio. Quita 'municipio' o usa una capa con capabilities.hasMunicipio.")
+    return list(dict.fromkeys(sin_filtro))
+
+
+def _avisar_municipio(resultado: dict, sin_filtro: list[str]) -> dict:
+    if not sin_filtro:
+        return resultado
+    resultado['capas_sin_municipio'] = sin_filtro
+    aviso = f"Estas capas no se pueden filtrar por municipio y se ven completas: {', '.join(sin_filtro)}."
+    return _con_aviso(resultado, aviso)
 
 
 def _apply_year_filter(entries: list[dict], year: str, month: Optional[int] = None) -> None:
@@ -122,7 +125,7 @@ def _pick_best_layer(query: str, theme: str = '') -> tuple[Optional[str], Option
 def create_map(
     query: Optional[str] = None,
     layers: Optional[list] = None,
-    municipio: Optional[str] = None,
+    municipio: Optional[str | int] = None,
     year: Optional[str] = None,
     month: Optional[int] = None,
     theme: str = '',
@@ -131,7 +134,7 @@ def create_map(
     selected: Optional[str] = None,
     annotations: Optional[list] = None,
     vista_3d: Any = None,
-    municipios: Optional[list[str]] = None,
+    municipios: Optional[list[str | int]] = None,
     estadisticas: Optional[bool] = None,
 ) -> dict:
     has_query = bool((query or '').strip() or (theme or '').strip())
@@ -167,7 +170,7 @@ def create_map(
         raise ValueError("'month' solo vale junto con 'year'.")
     if year:
         _apply_year_filter(entries, str(year), month)
-    _aplicar_municipio(entries, municipio_items)
+    sin_municipio = _aplicar_municipio(entries, municipio_items)
 
     result = create_single_share(
         layers=entries,
@@ -181,7 +184,7 @@ def create_map(
     )
     if layer_label:
         result['layer'] = {'id': entries[0]['slug'], 'label': layer_label}
-    return result
+    return _avisar_municipio(result, sin_municipio)
 
 
 def compare_years(
@@ -202,10 +205,9 @@ def compare_years(
     node = resuelta['node']
     lado_a = [{'slug': node['id'], 'filters': {'date': filtro_de_fecha(node, str(year_a))}}]
     lado_b = [{'slug': node['id'], 'filters': {'date': filtro_de_fecha(node, str(year_b))}}]
-    _aplicar_municipio(lado_a, municipio_items)
-    _aplicar_municipio(lado_b, municipio_items)
+    sin_municipio = _aplicar_municipio(lado_a + lado_b, municipio_items)
     vista3d = vista3d_a_payload(comunes.pop('vista_3d', None), {node['id']}, _resolve_layer_fuzzy)
-    return create_swipe_share(
+    resultado = create_swipe_share(
         pane_a_layers=lado_a,
         pane_b_layers=lado_b,
         label_a=f"{node['label']} {year_a}"[:60],
@@ -215,6 +217,7 @@ def compare_years(
         estadisticas=_estadisticas(abrir_estadisticas, node['id']),
         **comunes,
     )
+    return _avisar_municipio(resultado, sin_municipio)
 
 
 def create_swipe(
@@ -223,7 +226,7 @@ def create_swipe(
     year_b: Optional[str] = None,
     pane_a_layers: Optional[list] = None,
     pane_b_layers: Optional[list] = None,
-    municipio: Optional[str] = None,
+    municipio: Optional[str | int] = None,
     position: float = 0.5,
     view: Optional[dict] = None,
     basemap: str = 'voyager',
@@ -231,7 +234,7 @@ def create_swipe(
     label_b: str = 'B',
     annotations: Optional[list] = None,
     vista_3d: Any = None,
-    municipios: Optional[list[str]] = None,
+    municipios: Optional[list[str | int]] = None,
     estadisticas: Optional[bool] = None,
 ) -> dict:
     use_layer = bool(layer)
@@ -268,9 +271,9 @@ def create_swipe(
         _apply_year_filter(entries_a, str(year_a))
     if year_b:
         _apply_year_filter(entries_b, str(year_b))
-    _aplicar_municipio(entries_a + entries_b, municipio_items)
+    sin_municipio = _aplicar_municipio(entries_a + entries_b, municipio_items)
 
-    return create_swipe_share(
+    resultado = create_swipe_share(
         pane_a_layers=entries_a,
         pane_b_layers=entries_b,
         label_a=label_a,
@@ -280,3 +283,4 @@ def create_swipe(
         estadisticas=_estadisticas(bool(estadisticas), entries_a[0]['slug']),
         **comunes,
     )
+    return _avisar_municipio(resultado, sin_municipio)

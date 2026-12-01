@@ -41,11 +41,11 @@ def _hash_payload(payload) -> str:
     operation_id='list_municipios',
     summary='Lista de municipios de Jalisco con clave y nombre',
     description=(
-        "Devuelve la lista completa de municipios (~125) con su clave INEGI de 3 dígitos, "
+        "Devuelve la lista completa de municipios (~125) con su clave INEGI de 5 dígitos, "
         "nombre, región y áreas. Los datos vienen de la vista materializada "
         "`mapalab.municipios`, que une `mapa_base.limite_municipal` (IIEG) y "
         "`mapa_base.limite_municipal_inegi`. Soporta `If-None-Match` con ETag. "
-        "La MV se refresca mensualmente (1º a las 05:00) desde dataengine-jobs."
+        "La MV se refresca mensualmente (1º a las 06:00) desde dataengine-jobs."
     ),
 )
 def list_municipios(
@@ -78,7 +78,7 @@ def list_municipios(
 )
 def get_geometries(
     response: Response,
-    claves: str = Query(description='Claves de municipios separadas por coma (ej. 014,067)'),
+    claves: str = Query(description='Claves de municipios separadas por coma (ej. 14039,14120)'),
     source: str = Query(default='iieg', description='Fuente: iieg | inegi'),
 ):
     claves_list = [c.strip() for c in (claves or '').split(',') if c.strip()]
