@@ -8,6 +8,12 @@ y este proyecto se adhiere a [Versionado Semantico](https://semver.org/lang/es/)
 
 ## [No publicado]
 
+## [2.13.0] - 2026-12-01
+
+### Cambiado
+
+- **La selección de municipio sale de BETA.** El botón del selector, la restauración desde `?municipios=` y los mapas compartidos con municipios ya no dependen de `VITE_APP_ENV`: se ven en cualquier entorno, sin la insignia BETA. El hexbin sigue en BETA.
+
 ## [2.12.2] - 2026-12-01
 
 ### Agregado
