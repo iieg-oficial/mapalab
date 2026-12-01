@@ -17,7 +17,7 @@ export const SCOPE_TYPES = {
     ZMG: 'zmg',
 };
 
-const ZMG_CLAVES = ['14039', '14120', '14098', '14101', '14097', '14070', '14051', '14044', '14124'];
+export const ZMG_CLAVES = ['14039', '14120', '14098', '14101', '14097', '14070', '14051', '14044', '14124', '14002'];
 export const ZMG_LABEL = 'ZMG (Zona Metropolitana de Guadalajara)';
 
 const TIPOS_DE_SCOPE = new Set(Object.values(SCOPE_TYPES));
@@ -97,6 +97,10 @@ export const useMunicipioMode = ({ activeLayerIds }) => {
         }
     }, []);
 
+    const ensureList = useCallback(() => {
+        if (allMunicipios.length === 0 && !listLoading && !listAbortRef.current) loadList();
+    }, [allMunicipios.length, listLoading, loadList]);
+
     const loadGeometries = useCallback(async (claves, src) => {
         if (!Array.isArray(claves) || claves.length === 0) {
             setGeometries([]);
@@ -130,13 +134,6 @@ export const useMunicipioMode = ({ activeLayerIds }) => {
         }
         loadGeometries(selected, sourceId);
     }, [active, selected, sourceId, loadGeometries]);
-
-    useEffect(() => {
-        if (allMunicipios.length === 0 && !listLoading) {
-            loadList();
-        }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
 
     const isInsideMunicipios = useCallback((coord) => {
         if (!active) return true;
@@ -199,14 +196,7 @@ export const useMunicipioMode = ({ activeLayerIds }) => {
         return [];
     }, []);
 
-    const setScope = useCallback((type, value) => {
-        if (!type) {
-            setScopeState({ type: null, value: null });
-            setSelected([]);
-            trackMunicipioSelectionChange({ source: sourceId, count: 0, action: 'clear' });
-            return;
-        }
-        const claves = resolveClavesForScope(type, value, allMunicipios);
+    const aplicarScope = useCallback((type, value, claves) => {
         setScopeState({ type, value });
         setSelected(claves);
         setActive(prev => {
@@ -217,7 +207,26 @@ export const useMunicipioMode = ({ activeLayerIds }) => {
             return true;
         });
         trackMunicipioSelectionChange({ source: sourceId, count: claves.length, action: `set_${type}` });
-    }, [sourceId, allMunicipios, resolveClavesForScope]);
+    }, [sourceId]);
+
+    const setScope = useCallback((type, value) => {
+        if (!type) {
+            setScopeState({ type: null, value: null });
+            setSelected([]);
+            trackMunicipioSelectionChange({ source: sourceId, count: 0, action: 'clear' });
+            return;
+        }
+        aplicarScope(type, value, resolveClavesForScope(type, value, allMunicipios));
+    }, [sourceId, allMunicipios, resolveClavesForScope, aplicarScope]);
+
+    const setMunicipios = useCallback((claves) => {
+        const unique = [...new Set((claves || []).map(String))];
+        if (unique.length === 0) {
+            setScope(null);
+            return;
+        }
+        aplicarScope(SCOPE_TYPES.MUNICIPIO, unique.length === 1 ? unique[0] : null, unique);
+    }, [setScope, aplicarScope]);
 
     const enter = useCallback(async (initialClaves = [], { fromUrl = false, scope: scopeGuardado = null } = {}) => {
         const wasActive = active;
@@ -227,11 +236,11 @@ export const useMunicipioMode = ({ activeLayerIds }) => {
         setActive(true);
         if (!wasActive) {
             enteredAtRef.current = Date.now();
+            trackMunicipioModeEnter({ source: sourceId, count: unique.length, fromUrl });
         }
         if (allMunicipios.length === 0 && !listLoading) {
             loadList();
         }
-        trackMunicipioModeEnter({ source: sourceId, count: unique.length, fromUrl });
     }, [active, loadList, sourceId, allMunicipios.length, listLoading]);
 
     const exit = useCallback(() => {
@@ -270,11 +279,13 @@ export const useMunicipioMode = ({ activeLayerIds }) => {
         enter,
         exit,
         setScope,
+        setMunicipios,
         loadList,
+        ensureList,
     }), [
         active, scope, scopeLabel, selected, sourceId,
         allMunicipios, regiones, geometries, listLoading, geomLoading, error,
         municipioContext, isInsideMunicipios, polygonIntersectsMunicipios,
-        enter, exit, setScope, loadList,
+        enter, exit, setScope, setMunicipios, loadList, ensureList,
     ]);
 };

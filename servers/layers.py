@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import re
 from typing import Any, Optional
 
@@ -11,27 +12,70 @@ from app.databases.factory import DatabaseFactory
 from app.services.layer_tree_service import get_cached_state
 from app.utils.logger import Logger
 
+from servers.municipios import bbox_de_municipios, resolver_municipios
 from servers.resolve import (
+    _COLUMNA_RE,
     _layer_key_for_stats,
     _node_path,
     _periodicity_summary,
     filtro_de_fecha,
     resolver_capa,
-    resolver_municipio,
 )
 
 _NOMBRE_GS_RE = re.compile(r'[\w.\-]+(:[\w.\-]+)?')
+COLUMNA_GEOMETRIA = 'geom'
+SRID_CAPAS = 6368
+
+
+def _capa_wfs(node: dict, state: dict) -> tuple[str, str]:
+    wms = node['wmsConfig']
+    ws_map = {w.get('alias'): w.get('geoserver_workspace') for w in state.get('workspaces', []) if w.get('alias')}
+    gs_workspace = wms.get('geoserverWorkspace') or ws_map.get(wms.get('workspace'))
+    if not gs_workspace:
+        raise ValueError(f"No se pudo resolver el workspace de la capa '{node['id']}'.")
+    gs_layer = wms.get('wfsLayerName') or wms.get('layers') or wms.get('geoserverLayer')
+    if not gs_layer or not _NOMBRE_GS_RE.fullmatch(gs_layer) or not _NOMBRE_GS_RE.fullmatch(gs_workspace):
+        raise ValueError(f"La capa '{node['id']}' no tiene un servicio WFS consultable.")
+    if ':' not in gs_layer:
+        gs_layer = f"{gs_workspace}:{gs_layer}"
+    return gs_workspace, gs_layer
+
+
+def columna_de_geometria(node: dict) -> str:
+    from servers.estadisticas import campos_cacheados, campos_de_capa, es_geometria
+
+    try:
+        gs_workspace, gs_layer = _capa_wfs(node, get_cached_state())
+        campos = campos_cacheados(settings.GEOSERVER_URL.rstrip('/'), gs_workspace, gs_layer, campos_de_capa)
+    except ValueError:
+        return COLUMNA_GEOMETRIA
+    columna = next((c for c, t in campos.items() if es_geometria(t)), COLUMNA_GEOMETRIA)
+    return columna if _COLUMNA_RE.fullmatch(columna) else COLUMNA_GEOMETRIA
+
+
+def _filtro_bbox(node: dict, items: list[dict]) -> Optional[str]:
+    try:
+        bbox = bbox_de_municipios([item['clave'] for item in items], srid=SRID_CAPAS)
+    except Exception as exc:
+        Logger.warning(f"filtro_de_municipio.bbox_error {type(exc).__name__}")
+        return None
+    if not bbox:
+        return None
+    xmin, ymin, xmax, ymax = math.floor(bbox[0]), math.floor(bbox[1]), math.ceil(bbox[2]), math.ceil(bbox[3])
+    return f"BBOX({columna_de_geometria(node)}, {xmin}, {ymin}, {xmax}, {ymax}, 'EPSG:{SRID_CAPAS}')"
 
 
 def filtro_de_municipio(node: dict, municipio: dict | list[dict]) -> Optional[str]:
     meta = node.get('searchMeta') or {}
     if not meta.get('hasMunicipio'):
         return None
-    campo = meta.get('municipioField') or 'municipio'
-    if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]{0,62}', campo):
+    items = municipio if isinstance(municipio, list) else [municipio]
+    campo = meta.get('municipioField')
+    if not campo:
+        return _filtro_bbox(node, items)
+    if not _COLUMNA_RE.fullmatch(campo):
         return None
     llave = 'nombre' if meta.get('municipioFieldType') == 'nombre' else 'clave'
-    items = municipio if isinstance(municipio, list) else [municipio]
     valores = [f"""'{str(item[llave]).replace("'", "''")}'""" for item in items]
     if len(valores) == 1:
         return f"{campo} = {valores[0]}"
@@ -48,9 +92,10 @@ def consultable_por_wfs(node: dict) -> bool:
 
 def resolver_consulta(
     layer: str,
-    municipio: Optional[str] = None,
+    municipio: Optional[str | int] = None,
     year: Optional[str] = None,
     month: Optional[int] = None,
+    municipios: Optional[list[str | int]] = None,
 ) -> tuple[dict, str, str, list[str]]:
     state = get_cached_state()
     node = resolver_capa(layer)['node']
@@ -59,23 +104,15 @@ def resolver_consulta(
         raise ValueError(f"La capa '{node['id']}' es ráster: no tiene filas ni cifras consultables. Usa describe_layer para su ficha o create_map para verla.")
     if not consultable_por_wfs(node):
         raise ValueError(f"La capa '{node['id']}' no publica sus datos por WFS. Usa describe_layer para su ficha o create_map para verla.")
-    ws_map = {w.get('alias'): w.get('geoserver_workspace') for w in state.get('workspaces', []) if w.get('alias')}
-    gs_workspace = wms.get('geoserverWorkspace') or ws_map.get(wms.get('workspace'))
-    if not gs_workspace:
-        raise ValueError(f"No se pudo resolver el workspace de la capa '{node['id']}'.")
-
-    gs_layer = wms.get('wfsLayerName') or wms.get('layers') or wms.get('geoserverLayer')
-    if not gs_layer or not _NOMBRE_GS_RE.fullmatch(gs_layer) or not _NOMBRE_GS_RE.fullmatch(gs_workspace):
-        raise ValueError(f"La capa '{node['id']}' no tiene un servicio WFS consultable.")
-    if ':' not in gs_layer:
-        gs_layer = f"{gs_workspace}:{gs_layer}"
+    gs_workspace, gs_layer = _capa_wfs(node, state)
 
     parts: list[str] = [f"({wms['cqlFilter']})"] if wms.get('cqlFilter') else []
     fecha = filtro_de_fecha(node, year, month)
     if fecha:
         parts.append(fecha)
-    if municipio:
-        filtro = filtro_de_municipio(node, resolver_municipio(municipio))
+    items = resolver_municipios(municipio, municipios)
+    if items:
+        filtro = filtro_de_municipio(node, items)
         if not filtro:
             raise ValueError(f"La capa '{node['id']}' no soporta filtro por municipio. Usa search_layers para encontrar capas que sí lo soporten.")
         parts.append(filtro)
@@ -121,6 +158,7 @@ def _capabilities_from_node(node: dict) -> dict:
     }
     if search_meta.get('municipioField'):
         caps['municipioField'] = search_meta['municipioField']
+        caps['municipioFieldType'] = search_meta.get('municipioFieldType') or 'clave'
     if node.get('zoomRange'):
         caps['zoomRange'] = node['zoomRange']
     return caps

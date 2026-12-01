@@ -15,10 +15,13 @@ const buildInClause = (field, values) => {
     return `${field} IN (${inner})`;
 };
 
-const buildBboxClause = (field, bbox) => {
+const DEFAULT_GEOM_FIELD = 'geom';
+const DEFAULT_SRID = 6368;
+
+const buildBboxClause = (field, bbox, srid) => {
     if (!field || !Array.isArray(bbox) || bbox.length !== 4) return null;
     const [xmin, ymin, xmax, ymax] = bbox;
-    return `BBOX(${field}, ${xmin}, ${ymin}, ${xmax}, ${ymax}, 'EPSG:6368')`;
+    return `BBOX(${field}, ${xmin}, ${ymin}, ${xmax}, ${ymax}, 'EPSG:${srid}')`;
 };
 
 export const buildLayerMunicipioCql = (searchMeta, municipioContext, layerId = null) => {
@@ -47,7 +50,11 @@ export const buildLayerMunicipioCql = (searchMeta, municipioContext, layerId = n
             );
         }
     }
-    const bboxClause = buildBboxClause('geom', municipioContext.bbox);
+    const bboxClause = buildBboxClause(
+        searchMeta?.geometryField || DEFAULT_GEOM_FIELD,
+        municipioContext.bbox,
+        searchMeta?.srid || DEFAULT_SRID,
+    );
     if (bboxClause) return bboxClause;
     return listaCargada ? null : CQL_SIN_RESOLVER;
 };

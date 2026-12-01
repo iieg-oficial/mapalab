@@ -3,6 +3,7 @@ from types import SimpleNamespace
 import pytest
 
 import servers.compartidos as compartidos
+import servers.municipios as municipios
 import servers.shares as shares
 from servers.blindaje import Techo
 
@@ -116,7 +117,7 @@ def test_year_solo_filtra_las_capas_temporales(capturado, temporal):
 
 
 def test_municipio_filtra_de_verdad_las_capas_que_lo_soportan(capturado, temporal, monkeypatch):
-    monkeypatch.setattr(shares, 'resolver_municipio', lambda texto: {'clave': '14039', 'nombre': 'Guadalajara'})
+    monkeypatch.setattr(municipios, 'resolver_municipio', lambda texto: {'clave': '14039', 'nombre': 'Guadalajara'})
     shares.create_map(layers=['homicidio_doloso', 'poblacion'], municipio='Guadalajara')
     assert capturado['layers'][0]['filters'] == {'municipio': "clave_municipio = '14039'"}
     assert capturado['municipios'] == {'source': 'iieg', 'selected': ['14039']}
@@ -137,7 +138,7 @@ MUNICIPIOS = {'Guadalajara': '14039', 'Zapopan': '14120', 'gdl': '14039'}
 
 @pytest.fixture
 def grupo(monkeypatch):
-    monkeypatch.setattr(shares, 'resolver_municipio', lambda texto: {'clave': MUNICIPIOS[texto], 'nombre': texto})
+    monkeypatch.setattr(municipios, 'resolver_municipio', lambda texto: {'clave': MUNICIPIOS[texto], 'nombre': texto})
 
 
 def test_municipios_filtra_el_grupo_con_in_y_sin_repetir(capturado, temporal, grupo):
@@ -162,3 +163,35 @@ def test_estadisticas_en_el_comparador_por_anios(capturado, temporal, grupo):
     shares.create_swipe(layer='homicidio_doloso', year_a='2024', year_b='2023', municipios=['Zapopan'], estadisticas=True)
     assert capturado['estadisticas'] == {'capa': 'homicidio_doloso'}
     assert capturado['municipios'] == {'source': 'iieg', 'selected': ['14120']}
+
+
+def test_create_map_avisa_de_las_capas_sin_municipio(capturado, temporal, monkeypatch):
+    monkeypatch.setattr(municipios, 'resolver_municipio', lambda texto: {'clave': '14039', 'nombre': 'Guadalajara'})
+    monkeypatch.setattr(shares, 'create_single_share', lambda **kw: {'id': 'x'})
+    resultado = shares.create_map(layers=['homicidio_doloso', 'poblacion'], municipio='Guadalajara')
+    assert resultado['capas_sin_municipio'] == ['poblacion']
+    assert 'poblacion' in resultado['avisos'][0]
+    sin_aviso = shares.create_map(layers=['homicidio_doloso'], municipio='Guadalajara')
+    assert 'capas_sin_municipio' not in sin_aviso and 'avisos' not in sin_aviso
+
+
+def test_create_swipe_avisa_del_lado_sin_municipio(capturado, temporal, monkeypatch):
+    monkeypatch.setattr(municipios, 'resolver_municipio', lambda texto: {'clave': '14039', 'nombre': 'Guadalajara'})
+    monkeypatch.setattr(shares, 'create_swipe_share', lambda **kw: {'id': 'x'})
+    resultado = shares.create_swipe(pane_a_layers=['homicidio_doloso'], pane_b_layers=['poblacion'], municipio='Guadalajara')
+    assert resultado['capas_sin_municipio'] == ['poblacion']
+    assert resultado['avisos']
+
+
+def test_el_encuadre_que_falla_se_avisa(monkeypatch):
+    monkeypatch.setattr(compartidos, '_persist_share', lambda envelope: {'id': 'x'})
+
+    def falla(claves, srid=4326):
+        raise RuntimeError('sin bd')
+
+    monkeypatch.setattr(compartidos, 'bbox_de_municipios', falla)
+    resultado = compartidos.create_single_share(layers=[{'slug': 'a'}], municipios={'source': 'iieg', 'selected': ['14039']})
+    assert 'Jalisco' in resultado['avisos'][0]
+    monkeypatch.setattr(compartidos, 'bbox_de_municipios', lambda claves, srid=4326: [-103.5, 20.6, -103.3, 20.8])
+    assert 'avisos' not in compartidos.create_single_share(layers=[{'slug': 'a'}], municipios={'source': 'iieg', 'selected': ['14039']})
+    assert 'avisos' not in compartidos.create_swipe_share([{'slug': 'a'}], [{'slug': 'a'}])

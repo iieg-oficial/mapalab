@@ -43,6 +43,12 @@ const Ventana = ({ layerId, indice, activa, minimizada, esMovil }) => {
     const nombre = nombreDe(layerId);
     const oculta = capaDe(layerId)?.visible === false;
 
+    const requiereMunicipios = !!datos.layerDef?.searchMeta?.hasMunicipio;
+    const ensureList = municipioMode?.ensureList;
+    useEffect(() => {
+        if (requiereMunicipios) ensureList?.();
+    }, [requiereMunicipios, ensureList]);
+
     const municipiosDe = useMemo(() => (columna) => {
         const meta = datos.layerDef?.searchMeta;
         if (!meta?.hasMunicipio || meta.municipioField !== columna) return null;

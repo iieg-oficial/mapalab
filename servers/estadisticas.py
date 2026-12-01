@@ -14,9 +14,11 @@ from app.utils.logger import Logger
 
 from servers.blindaje import Techo, por_proceso
 from servers.layers import resolver_consulta
+from servers.municipios import municipio_por_valor
 
 TIPOS_NUMERICOS = frozenset({'number', 'decimal', 'double', 'float', 'int', 'integer', 'long', 'short'})
 TIPOS_TEXTO = frozenset({'string'})
+GEOMETRIAS = ('geometry', 'point', 'linestring', 'polygon', 'curve', 'surface')
 _COORDENADA_CRUDA_RE = re.compile(r'[xy]_\d{4,5}')
 TTL_CACHE_S = 600.0
 TTL_CAMPOS_S = 600.0
@@ -70,6 +72,10 @@ def campos_cacheados(base: str, gs_workspace: str, gs_layer: str, leer: Optional
     with _candado_campos:
         _campos_cache[gs_layer] = (ahora, campos)
     return campos
+
+
+def es_geometria(tipo: str) -> bool:
+    return any(g in tipo for g in GEOMETRIAS)
 
 
 def es_coordenada_cruda(campo: str) -> bool:
@@ -161,6 +167,13 @@ def leer_agregado(datos: dict, agrupado: bool, top: int) -> dict:
     return resultado
 
 
+def con_municipios(resultado: dict) -> None:
+    for clase in resultado.get('clases') or []:
+        municipio = municipio_por_valor(clase['clase'])
+        if municipio:
+            clase.update({'clave': municipio['clave'], 'nombre': municipio['nombre']})
+
+
 def _desde_cache(clave: tuple) -> Optional[dict]:
     with _candado_cache:
         guardado = _cache.get(clave)
@@ -180,14 +193,15 @@ def layer_stats(
     layer: str,
     field: Optional[str] = None,
     group_by: Optional[str] = None,
-    municipio: Optional[str] = None,
+    municipio: Optional[str | int] = None,
     year: Optional[str] = None,
     month: Optional[int] = None,
     top: int = 10,
+    municipios: Optional[list[str | int]] = None,
 ) -> dict:
-    node, gs_workspace, gs_layer, partes = resolver_consulta(layer, municipio=municipio, year=year, month=month)
+    node, gs_workspace, gs_layer, partes = resolver_consulta(layer, municipio=municipio, year=year, month=month, municipios=municipios)
     cql = ' AND '.join(partes) if partes else None
-    filtros = {k: v for k, v in (('municipio', municipio), ('year', year), ('month', month)) if v}
+    filtros = {k: v for k, v in (('municipio', municipio), ('municipios', municipios), ('year', year), ('month', month)) if v}
     cabecera: dict[str, Any] = {'layer': {'id': node.get('id') or layer, 'label': node.get('label')}, 'filtros': filtros}
     if node.get('id') and node['id'] != layer:
         cabecera['resuelto_de'] = layer
@@ -202,7 +216,8 @@ def layer_stats(
     if field or group_by:
         campos = campos_cacheados(base, gs_workspace, gs_layer, campos_de_capa)
         campo = validar_campo(field, campos, TIPOS_NUMERICOS, 'campo numérico (field)')
-        agrupar = validar_campo(group_by, campos, TIPOS_TEXTO, 'campo de clase (group_by)')
+        por_municipio = bool(group_by) and group_by == (node.get('searchMeta') or {}).get('municipioField')
+        agrupar = validar_campo(group_by, campos, TIPOS_TEXTO | TIPOS_NUMERICOS if por_municipio else TIPOS_TEXTO, 'campo de clase (group_by)')
         if not techo_wps.consumir():
             raise ValueError('Se alcanzó el límite de cálculos por ahora. Intenta en unos minutos o pide solo el conteo.')
         cuerpo = construir_agregado(gs_layer, campo or agrupar, cql, agrupar)
@@ -212,6 +227,8 @@ def layer_stats(
         if agrupar:
             resultado['agrupado_por'] = agrupar
         resultado.update(leer_agregado(datos, agrupado=bool(agrupar), top=top))
+        if por_municipio:
+            con_municipios(resultado)
 
     if 'conteo' not in resultado:
         resultado['conteo'] = contar(base, gs_workspace, gs_layer, cql)

@@ -1,15 +1,12 @@
 from __future__ import annotations
 
 import re
-import threading
-import time
 import unicodedata
 from typing import Optional
 
 from app.consts.databases import DatabaseType
 from app.databases.factory import DatabaseFactory
 from app.repositories.layers_repository import LayersRepository
-from app.repositories.municipios_repository import MunicipiosRepository
 from app.services.layer_tree_service import get_cached_state
 from app.services.periodicity_service import PeriodicityService
 
@@ -17,10 +14,6 @@ _YEAR_RE = re.compile(r'\d{4}')
 _COLUMNA_RE = re.compile(r'[A-Za-z_][A-Za-z0-9_]{0,62}')
 MAX_REFERENCIA = 200
 MAX_CANDIDATOS = 6
-TTL_MUNICIPIOS_S = 600.0
-
-_municipios_cache: dict[str, tuple[float, list[dict]]] = {}
-_candado_municipios = threading.Lock()
 
 
 def _find_node_in_tree(nodes: list[dict], target_id: str) -> Optional[dict]:
@@ -247,54 +240,3 @@ def instante_time(node: dict, anio: int, mes: int) -> str:
     """En una capa timeEnabled el filtro `date` es el instante TIME, jamás CQL (ver CLAUDE.md)."""
     por_mes = (node.get('rasterPeriodicity') or {}).get(str(anio)) or {}
     return str(por_mes.get(str(mes)) or f'{anio}-{mes:02d}-01')
-
-
-def _todos_los_municipios() -> list[dict]:
-    ahora = time.monotonic()
-    with _candado_municipios:
-        guardado = _municipios_cache.get('iieg')
-        if guardado and ahora - guardado[0] < TTL_MUNICIPIOS_S:
-            return guardado[1]
-    conn = DatabaseFactory.get_connection(DatabaseType.MAPALAB)
-    with conn.get_session() as session:
-        items = MunicipiosRepository.list_all(session)
-    with _candado_municipios:
-        _municipios_cache['iieg'] = (ahora, items)
-    return items
-
-
-def list_municipios() -> dict:
-    items = _todos_los_municipios()
-    return {'items': items, 'count': len(items)}
-
-
-def resolve_municipios(query: str, limit: int = 10) -> list[dict]:
-    buscado = normalizar(query)
-    if not buscado:
-        return []
-    matches = [
-        it for it in _todos_los_municipios()
-        if buscado in normalizar(it.get('nombre') or '') or buscado in (it.get('clave') or '')
-    ]
-    return matches[: max(1, min(limit, 200))]
-
-
-def resolver_municipio(texto: str) -> dict:
-    buscado = normalizar(texto)
-    items = _todos_los_municipios()
-    exactos = [it for it in items if normalizar(it.get('nombre') or '') == buscado or it.get('clave') == buscado]
-    if exactos:
-        return exactos[0]
-    parciales = [it for it in items if buscado and buscado in normalizar(it.get('nombre') or '')]
-    if len(parciales) == 1:
-        return parciales[0]
-    if not parciales:
-        raise ValueError(f"No se encontró el municipio '{(texto or '')[:80]}'. Usa el tool municipios para buscar.")
-    nombres = ', '.join(f"{it['nombre']} ({it['clave']})" for it in parciales[:MAX_CANDIDATOS])
-    raise ValueError(f"'{texto}' coincide con varios municipios: {nombres}. Usa el nombre completo o la clave.")
-
-
-def _resolve_municipio_selection(municipio: Optional[str]) -> Optional[dict]:
-    if not municipio:
-        return None
-    return {'source': 'iieg', 'selected': [resolver_municipio(municipio)['clave']]}

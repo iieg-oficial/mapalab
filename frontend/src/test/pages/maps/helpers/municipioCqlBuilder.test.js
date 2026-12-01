@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { buildLayerMunicipioCql, CQL_SIN_RESOLVER } from './municipioCqlBuilder';
+import { buildLayerMunicipioCql, CQL_SIN_RESOLVER } from '@pages/maps/helpers/municipioCqlBuilder';
 
 const baseContext = {
     active: true,
@@ -64,6 +64,13 @@ describe('buildLayerMunicipioCql', () => {
             "nom_mun IN ('Guadalajara')",
         );
         expect(console.warn).toHaveBeenCalled();
+    });
+
+    it('usa la columna y el SRID declarados por la capa en el BBOX', () => {
+        const meta = { hasMunicipio: false, geometryField: 'the_geom', srid: 4326 };
+        expect(buildLayerMunicipioCql(meta, baseContext, 'capa_z')).toBe(
+            "BBOX(the_geom, -103.5, 20.5, -103.2, 20.8, 'EPSG:4326')",
+        );
     });
 
     it('devuelve null cuando no hay campo ni bbox valido', () => {

@@ -8,6 +8,27 @@ y este proyecto se adhiere a [Versionado Semantico](https://semver.org/lang/es/)
 
 ## [No publicado]
 
+## [2.12.2] - 2026-12-01
+
+### Agregado
+
+- Selección de varios municipios en la pestaña Municipios del selector, como ya permitían la URL y el MCP.
+- MCP: `municipios` con `bbox=true` devuelve la caja de cada municipio, y `group_by` por municipio trae clave y nombre.
+- MCP: `layer_table` y `layer_stats` aceptan `municipios` (lista); `describe_layer` expone `municipioFieldType`.
+
+### Corregido
+
+- El filtro WMS al actualizar usa `buildLayerCqlSegment`: la capa temporal suelta y el `1=0` de `defaultDate` ya no se pierden.
+- La ZMG incluye Acatlán de Juárez (14002): diez municipios.
+- «Buscar» del selector funciona; el error de carga ya no muestra además «Sin coincidencias», y mientras baja la lista se ve un indicador de carga.
+- La ZMG o una selección múltiple restauradas desde la URL se marcan y se pueden quitar.
+- La lista de municipios ya no se pide al abrir el visor; se carga al entrar al modo, al abrir el panel o la tabla de atributos.
+- El encuadre funciona aunque a una clave le falte geometría.
+- Si la lista falla, el chip de municipio lo avisa en lugar de vaciar la capa en silencio.
+- `/municipios/geometries` calcula `ST_Union` una sola vez; las descripciones usan la clave de 5 dígitos y el refresco de las 06:00.
+- MCP: acepta claves cortas (`39`, `039`) y enteros; las capas sin campo de municipio se filtran por BBOX como en el visor.
+- MCP: `create_map` y `create_swipe` informan `capas_sin_municipio`, y el encuadre avisa cuando cae a Jalisco.
+
 ## [2.12.1] - 2026-11-23
 
 ### Cambiado
