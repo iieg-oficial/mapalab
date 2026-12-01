@@ -64,16 +64,6 @@ const MunicipioFilterButton = ({ municipioMode, onOpenChange, collapsed = false 
                     ) : (
                         <span className="text-[10px] font-bold">{buildSigla(municipioMode)}</span>
                     )}
-                    <span
-                        className={[
-                            'absolute -top-1 -right-1 z-10',
-                            'px-1.5 py-0.5 rounded-full',
-                            'text-[8px]/[10px] font-garet font-bold uppercase tracking-wider',
-                            'bg-orange text-white shadow-sm pointer-events-none',
-                        ].join(' ')}
-                    >
-                        beta
-                    </span>
                 </button>
             </Tooltip>
 
