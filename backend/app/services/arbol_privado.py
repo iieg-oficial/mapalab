@@ -10,6 +10,7 @@ from app.databases.factory import DatabaseFactory
 from app.repositories.layers_repository import LayersRepository
 from app.services import acceso_capas
 from app.services.layer_tree_service import _build_tree_from_rows
+from app.services.municipio_contrato import aplicar_contrato, columnas_por_capa
 
 _TTL = 60
 _LOCK = threading.Lock()
@@ -37,6 +38,7 @@ def _arbol_completo() -> tuple[dict[str, dict], dict[str, Optional[str]]]:
             LayersRepository.get_aliases_by_layer(session),
             incluir_privadas=True,
         )
+        aplicar_contrato(arbol, columnas_por_capa(session))
     nodos: dict[str, dict] = {}
     padres: dict[str, Optional[str]] = {}
     _indexar(arbol, None, nodos, padres)
@@ -137,4 +139,5 @@ def arbol_completo_marcado() -> list[dict]:
             LayersRepository.get_aliases_by_layer(session),
             incluir_privadas=True,
         )
+        aplicar_contrato(arbol, columnas_por_capa(session))
     return _marcar(arbol, acceso_capas.compuertas())

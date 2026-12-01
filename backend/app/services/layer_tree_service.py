@@ -12,6 +12,7 @@ from app.consts.databases import DatabaseType
 from app.databases.factory import DatabaseFactory
 from app.models.layer import Layer, LayerAlias, LayerTreeCache, Workspace
 from app.repositories.layers_repository import LayersRepository
+from app.services.municipio_contrato import aplicar_contrato, columnas_por_capa
 from app.utils.logger import Logger
 
 
@@ -23,7 +24,7 @@ def _resolve_acervo_icon(raw: str | None) -> str | None:
     return f'/acervo/{raw.lstrip("/")}'
 
 
-_TREE_SCHEMA = '5'
+_TREE_SCHEMA = '6'
 _ETAG_PREFIX = f'W/"{_TREE_SCHEMA}-'
 
 _MEM_LOCK = threading.Lock()
@@ -316,6 +317,7 @@ def refresh_cache() -> dict[str, Any]:
         count = len(layers)
 
         tree = _build_tree_from_rows(layers, ws_map, aliases_map)
+        aplicar_contrato(tree, columnas_por_capa(session))
         publicas = ids_del_arbol(tree)
         initial_order = [i for i in LayersRepository.get_initial_order(session) if i in publicas]
         ws_list = [_workspace_to_dict(w) for w in workspaces]

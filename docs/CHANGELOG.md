@@ -8,6 +8,12 @@ y este proyecto se adhiere a [Versionado Semantico](https://semver.org/lang/es/)
 
 ## [No publicado]
 
+## [2.12.4] - 2026-12-01
+
+### Corregido
+
+- **Columna de municipio por contrato.** Producción renombró la clave de municipio a `cvegeo_municipio` (contrato del ETL, como `fecha_periodo_seleccion`) y 72 capas filtraban por una columna que ya no existe: la capa salía en blanco con municipio en el visor, el MCP y el complemento. El árbol de capas ahora lee las columnas reales (`pg_attribute`): respeta el `municipio_field` configurado si existe y, si no, usa `cvegeo_municipio` como clave. Aplica también al árbol privado; el esquema del caché sube a 6 para reconstruirlo tras el deploy.
+
 ## [2.12.3] - 2026-12-01
 
 ### Corregido
