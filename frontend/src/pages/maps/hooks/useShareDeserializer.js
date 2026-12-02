@@ -10,6 +10,7 @@ import { leerEstadisticas, pedirEstadisticas } from '@pages/maps/helpers/estadis
 import { registrarPendiente } from '@pages/maps/helpers/sesion/pendientes';
 import { SERVICE_HEXBIN } from '@pages/maps/helpers/serviceMode';
 import { devToolsStore } from '@services/devToolsStore';
+import { restaurarFechas } from '@pages/maps/helpers/fechaCompartida';
 
 const VIEW_RETRY_INTERVAL_MS = 100;
 const VIEW_RETRY_MAX_ATTEMPTS = 60;
@@ -76,6 +77,7 @@ export const useShareDeserializer = () => {
         setActiveLayerIds,
         getAllChildLayerIds,
         applyFilter,
+        applyDefaultDate,
         setSelectedLayerForSymbology,
         restoreSelectedById,
         findLayerById,
@@ -213,6 +215,7 @@ export const useShareDeserializer = () => {
         const opacities = {};
         const services = [];
         const sinFondo = [];
+        const fechas = [];
         const tonos = [];
 
         layers.forEach((entry) => {
@@ -234,11 +237,13 @@ export const useShareDeserializer = () => {
             if (Number.isInteger(entry.palette)) tonos.push([layerId, entry.palette]);
 
             Object.entries(entry.filters || {}).forEach(([name, cql]) => {
-                if (cql) applyFilter(layerId, name, cql);
+                if (cql && name !== 'date') applyFilter(layerId, name, cql);
             });
+            fechas.push([layerId, entry.filters?.date || null]);
         });
 
         setActiveLayerIds(resolvedIds);
+        restaurarFechas({ fechas, applyFilter, applyDefaultDate });
         if (typeof setHiddenLayerIds === 'function') setHiddenLayerIds(hidden);
         if (typeof setLayerOpacity === 'function') {
             Object.entries(opacities).forEach(([id, op]) => setLayerOpacity(id, op));
@@ -283,5 +288,5 @@ export const useShareDeserializer = () => {
 
         marcarShareAplicado();
         return true;
-    }, [setActiveLayerIds, getAllChildLayerIds, applyFilter, toggleHexbinFondo, asignarTono, setSoloSeleccionada, setSelectedLayerForSymbology, restoreSelectedById, findLayerById, setLayerOpacity, setServiceMode, setLayerOpacities, setFilters, setHiddenLayerIds, setBaseMapId, mapRef, layerTree, setCompareMode, restoreAnnotations, municipioMode, setLoopIntervalMs, setLoopDirection]);
+    }, [setActiveLayerIds, getAllChildLayerIds, applyFilter, applyDefaultDate, toggleHexbinFondo, asignarTono, setSoloSeleccionada, setSelectedLayerForSymbology, restoreSelectedById, findLayerById, setLayerOpacity, setServiceMode, setLayerOpacities, setFilters, setHiddenLayerIds, setBaseMapId, mapRef, layerTree, setCompareMode, restoreAnnotations, municipioMode, setLoopIntervalMs, setLoopDirection]);
 };
