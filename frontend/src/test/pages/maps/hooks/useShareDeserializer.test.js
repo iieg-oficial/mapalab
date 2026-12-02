@@ -13,6 +13,11 @@ vi.mock('@services/devToolsStore', () => ({
     },
 }));
 
+vi.mock('@services/layerMetadataService', () => ({
+    getLayerPeriodicity: vi.fn(async () => ({})),
+    dateColumnOf: vi.fn(() => 'fecha'),
+}));
+
 vi.mock('@hooks/useMaps', () => ({
     useMapsContext: () => mockUseMapsContext(),
 }));
@@ -201,7 +206,7 @@ describe('useShareDeserializer', () => {
         expect(ctx.setLayerOpacity).toHaveBeenCalledWith('establecimientos_salud', 0.3);
     });
 
-    it('aplica filtros sin transformar el CQL', () => {
+    it('aplica filtros sin transformar el CQL', async () => {
         const ctx = makeCtx();
         mockUseMapsContext.mockReturnValue(ctx);
         const { result } = renderHook(() => useShareDeserializer());
@@ -217,7 +222,7 @@ describe('useShareDeserializer', () => {
             }
         });
 
-        expect(ctx.applyFilter).toHaveBeenCalledWith('establecimientos_salud', 'date', filterCql);
+        await vi.waitFor(() => expect(ctx.applyFilter).toHaveBeenCalledWith('establecimientos_salud', 'date', filterCql));
     });
 
     it('aplica view (lat/lon/zoom/rotation) cuando mapRef esta disponible', () => {

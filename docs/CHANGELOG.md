@@ -8,6 +8,13 @@ y este proyecto se adhiere a [Versionado Semantico](https://semver.org/lang/es/)
 
 ## [No publicado]
 
+## [2.12.5] - 2026-12-02
+
+### Corregido
+
+- **Fechas de los mapas compartidos.** Un compartido guardaba el filtro de fecha con la columna `fecha` y producción la renombró a `fecha_periodo_seleccion`: GeoServer respondía error y la capa no se pintaba. Al abrir el compartido, el filtro se reescribe con la columna vigente de la capa.
+- **Capas compartidas sin fecha.** Una capa con fecha por defecto que se compartía sin filtro de fecha se quedaba en `1=0` y nunca se pintaba. Ahora toma su fecha por defecto, igual que al abrirla desde la URL.
+
 ## [2.12.4] - 2026-12-01
 
 ### Corregido
