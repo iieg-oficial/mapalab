@@ -8,6 +8,12 @@ y este proyecto se adhiere a [Versionado Semantico](https://semver.org/lang/es/)
 
 ## [No publicado]
 
+## [2.12.6] - 2026-12-02
+
+### Corregido
+
+- **Insignia de capa de polígonos.** El triángulo naranja se leía como una señal de advertencia junto al nombre de la capa. Ahora es un pentágono irregular con el mismo trazo, vértices y relleno que las insignias de puntos, líneas y ráster.
+
 ## [2.12.5] - 2026-12-02
 
 ### Corregido
