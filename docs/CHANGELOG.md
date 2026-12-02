@@ -8,6 +8,12 @@ y este proyecto se adhiere a [Versionado Semantico](https://semver.org/lang/es/)
 
 ## [No publicado]
 
+## [2.12.7] - 2026-12-02
+
+### Corregido
+
+- `refresh_layer_periodicity()` ya no borra las filas de periodicidad de esquemas que no existen en dataengine. Las escribe el job nocturno de dataengine desde otras bases (`mapalab_vmats`); antes, `POST /periodicity/refresh` las borraba hasta la siguiente corrida.
+
 ## [2.12.6] - 2026-12-02
 
 ### Corregido
