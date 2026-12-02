@@ -170,10 +170,12 @@ const icons = {
     ),
     geom_polygon: (
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
-            <path d="M12 4 20.5 18.5H3.5z" fill="currentColor" fillOpacity="0.18" />
-            <circle cx="12" cy="4" r="1.6" fill="currentColor" stroke="none" />
-            <circle cx="20.5" cy="18.5" r="1.6" fill="currentColor" stroke="none" />
-            <circle cx="3.5" cy="18.5" r="1.6" fill="currentColor" stroke="none" />
+            <path d="M7 4.5 17.5 6l3 8-7.5 5.5-9-4z" fill="currentColor" fillOpacity="0.18" />
+            <circle cx="7" cy="4.5" r="1.6" fill="currentColor" stroke="none" />
+            <circle cx="17.5" cy="6" r="1.6" fill="currentColor" stroke="none" />
+            <circle cx="20.5" cy="14" r="1.6" fill="currentColor" stroke="none" />
+            <circle cx="13" cy="19.5" r="1.6" fill="currentColor" stroke="none" />
+            <circle cx="4" cy="15.5" r="1.6" fill="currentColor" stroke="none" />
         </svg>
     ),
     solo_capa: (
