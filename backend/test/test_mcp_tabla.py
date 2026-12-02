@@ -168,3 +168,15 @@ def test_con_coordenadas_baja_el_tamano_de_pagina(geoserver, monkeypatch):
     monkeypatch.setattr(tabla, 'a_lat_lon', lambda c: [{'lat': 20.7, 'lon': -103.3}] * len(c))
     tabla.layer_table('escuelas', por_pagina=50, coordenadas=True)
     assert geoserver.params()['count'] == '10'
+
+
+def test_municipios_llega_a_la_consulta(geoserver, monkeypatch):
+    recibido = {}
+
+    def consulta(layer, **kw):
+        recibido.update(kw)
+        return {}, 'educacion', 'educacion:escuelas', []
+
+    monkeypatch.setattr(tabla, 'resolver_consulta', consulta)
+    tabla.layer_table('escuelas', municipios=['Zapopan', 'Tonalá'])
+    assert recibido['municipios'] == ['Zapopan', 'Tonalá']

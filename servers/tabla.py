@@ -12,12 +12,11 @@ from app.consts.databases import DatabaseType
 from app.databases.factory import DatabaseFactory
 from app.utils.logger import Logger
 
-from servers.estadisticas import TIPOS_NUMERICOS, _pedir, campos_de_capa, es_coordenada_cruda
+from servers.estadisticas import TIPOS_NUMERICOS, _pedir, campos_de_capa, es_coordenada_cruda, es_geometria
 from servers.estadisticas import campos_cacheados as _campos_cacheados
 from servers.layers import resolver_consulta
 from servers.resolve import _resolve_layer_fuzzy
 
-GEOMETRIAS = ('geometry', 'point', 'linestring', 'polygon', 'curve', 'surface')
 OPERADORES = {'=': '=', '!=': '<>', '>': '>', '>=': '>=', '<': '<', '<=': '<=', 'contiene': 'contiene'}
 MAX_POR_PAGINA = 50
 MAX_POR_PAGINA_CON_COORDENADAS = 10
@@ -31,10 +30,6 @@ class FiltroTabla(BaseModel):
     campo: str = Field(max_length=64, description="Nombre crudo del campo, el de `columnas[].campo`.")
     op: Literal['=', '!=', '>', '>=', '<', '<=', 'contiene'] = Field(description="Comparación. 'contiene' busca texto sin distinguir mayúsculas.")
     valor: Union[float, str] = Field(description="Valor a comparar. Número para campos numéricos.")
-
-
-def es_geometria(tipo: str) -> bool:
-    return any(g in tipo for g in GEOMETRIAS)
 
 
 def campos_cacheados(base: str, gs_workspace: str, gs_layer: str) -> dict[str, str]:
@@ -206,9 +201,10 @@ def _total(datos: dict) -> Optional[int]:
 
 def layer_table(
     layer: str,
-    municipio: Optional[str] = None,
+    municipio: Optional[str | int] = None,
     year: Optional[str] = None,
     month: Optional[int] = None,
+    municipios: Optional[list[str | int]] = None,
     filtros: Optional[list[dict]] = None,
     columnas: Optional[list[str]] = None,
     orden: Optional[str] = None,
@@ -228,7 +224,7 @@ def layer_table(
         raise ValueError(f"No encontré la capa '{layer}'. Usa search_layers para ver ids válidos.")
     if resuelta['node'].get('downloadable') is False:
         raise ValueError(f"La capa '{resuelta['id']}' no permite consultar sus filas. Usa layer_stats para sus cifras.")
-    _, gs_workspace, gs_layer, partes = resolver_consulta(resuelta['id'], municipio=municipio, year=year, month=month)
+    _, gs_workspace, gs_layer, partes = resolver_consulta(resuelta['id'], municipio=municipio, year=year, month=month, municipios=municipios)
 
     base = settings.GEOSERVER_URL.rstrip('/')
     campos = campos_cacheados(base, gs_workspace, gs_layer)

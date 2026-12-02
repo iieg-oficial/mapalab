@@ -98,3 +98,26 @@ def test_las_clases_nulas_se_reportan_y_el_conteo_es_entero():
 def test_la_cache_no_devuelve_los_filtros_de_otro(geoserver):
     est.layer_stats('cultivos', municipio='Zapopan')
     assert est.layer_stats('cultivos', municipio='14120')['filtros'] == {'municipio': '14120'}
+
+
+def test_group_by_municipio_trae_clave_y_nombre(geoserver, monkeypatch):
+    nodo = {'id': 'cultivos', 'label': 'Cultivos', 'searchMeta': {'hasMunicipio': True, 'municipioField': 'cultivo'}}
+    monkeypatch.setattr(est, 'resolver_consulta', lambda layer, **kw: (nodo, 'agro', 'agro:cultivos', []))
+    monkeypatch.setattr(est, 'municipio_por_valor', lambda v: {'clave': '14120', 'nombre': 'Zapopan'} if v == '14120' else None)
+    geoserver.respuestas['wps'] = {'AggregationFunctions': ['Count'], 'AggregationResults': [['14120', 5], ['otro', 2]]}
+    clases = est.layer_stats('cultivos', group_by='cultivo')['clases']
+    assert clases[0] == {'clase': '14120', 'conteo': 5.0, 'clave': '14120', 'nombre': 'Zapopan'}
+    assert 'nombre' not in clases[1]
+
+
+def test_municipios_llega_a_la_consulta_y_a_los_filtros(geoserver, monkeypatch):
+    recibido = {}
+
+    def consulta(layer, **kw):
+        recibido.update(kw)
+        return {'id': layer, 'label': 'Cultivos'}, 'agro', 'agro:cultivos', []
+
+    monkeypatch.setattr(est, 'resolver_consulta', consulta)
+    resultado = est.layer_stats('cultivos', municipios=['Zapopan', 'Tonalá'])
+    assert recibido['municipios'] == ['Zapopan', 'Tonalá']
+    assert resultado['filtros'] == {'municipios': ['Zapopan', 'Tonalá']}

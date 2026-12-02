@@ -55,7 +55,7 @@ class MunicipiosRepository:
             text(
                 f'SELECT clave_geo, nombre, '
                 f'ST_AsGeoJSON(ST_Transform({geom_col}, :srid))::json AS geometry '
-                f'FROM mapalab.municipios '
+                'FROM mapalab.municipios '
                 f'WHERE clave_geo = ANY(:claves) AND {geom_col} IS NOT NULL'
             ),
             {'claves': list(claves), 'srid': target_srid},
@@ -85,15 +85,14 @@ class MunicipiosRepository:
         if not claves:
             return None
         geom_col = _resolve_geom_column(source)
-        if target_srid:
-            geom_expr = f'ST_Transform(ST_Envelope(ST_Union({geom_col})), :srid)'
-        else:
-            geom_expr = f'ST_Envelope(ST_Union({geom_col}))'
+        envelope = 'ST_Transform(env, :srid)' if target_srid else 'env'
         sql = (
-            f'SELECT ST_XMin({geom_expr}), ST_YMin({geom_expr}), '
-            f'ST_XMax({geom_expr}), ST_YMax({geom_expr}) '
-            f'FROM mapalab.municipios '
+            'WITH u AS ('
+            f'SELECT ST_Envelope(ST_Union({geom_col})) AS env '
+            'FROM mapalab.municipios '
             f'WHERE clave_geo = ANY(:claves) AND {geom_col} IS NOT NULL'
+            f'), b AS (SELECT {envelope} AS g FROM u) '
+            f'SELECT ST_XMin(g), ST_YMin(g), ST_XMax(g), ST_YMax(g) FROM b'
         )
         params: dict = {'claves': list(claves)}
         if target_srid:

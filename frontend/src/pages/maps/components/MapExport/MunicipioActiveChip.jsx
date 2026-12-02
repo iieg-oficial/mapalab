@@ -11,7 +11,7 @@ import MunicipioFilterPanel from './MunicipioFilterPanel';
 
 const MunicipioActiveChip = () => {
     const { municipioMode } = useMapsContext();
-    const { active, scope, scopeLabel, exit, sourceId } = municipioMode || {};
+    const { active, scope, scopeLabel, exit, sourceId, error } = municipioMode || {};
     const [closeHovered, setCloseHovered] = useState(false);
     const [isOpen, setIsOpen] = useState(false);
     const anchorRef = useRef(null);
@@ -56,12 +56,12 @@ const MunicipioActiveChip = () => {
                             <Icon name="cerrar" state={closeHovered ? 'hover' : 'normal'} className="size-7" />
                         </button>
                     </Tooltip>
-                    <Tooltip content="Click para cambiar de municipio" placement="bottom" delay={300}>
+                    <Tooltip content={error ? `No se pudo cargar la información de municipios: ${error.message}. Abre el selector para reintentar` : 'Click para cambiar de municipio'} placement="bottom" delay={300}>
                         <button
                             ref={anchorRef}
                             type="button"
                             onClick={() => handleSetOpen(!isOpen)}
-                            className="h-10 flex items-center px-4 rounded-full bg-white shadow-[0_5px_20px_#1A26641A] border border-[#EAEFFA] hover:border-purple transition-all cursor-pointer"
+                            className={`h-10 flex items-center px-4 rounded-full bg-white shadow-[0_5px_20px_#1A26641A] border hover:border-purple transition-all cursor-pointer ${error ? 'border-[#FF577D]' : 'border-[#EAEFFA]'}`}
                             aria-label={`Cambiar la selección de municipio. Actual: ${displayLabel}`}
                             aria-expanded={isOpen}
                             aria-haspopup="dialog"

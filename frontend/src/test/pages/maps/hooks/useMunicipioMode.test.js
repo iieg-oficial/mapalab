@@ -18,7 +18,7 @@ vi.mock('@services/analyticsService', () => ({
 
 const { useMunicipioMode, SCOPE_TYPES } = await import('@pages/maps/hooks/useMunicipioMode');
 
-const ZMG = ['14039', '14120', '14098', '14101', '14097', '14070', '14051', '14044', '14124'];
+const ZMG = ['14039', '14120', '14098', '14101', '14097', '14070', '14051', '14044', '14124', '14002'];
 
 const entrar = async (claves, opciones) => {
     const { result } = renderHook(() => useMunicipioMode({ activeLayerIds: [] }));
@@ -43,5 +43,14 @@ describe('useMunicipioMode al restaurar', () => {
     it('ignora un scope con tipo desconocido', async () => {
         expect(await entrar(['14001'], { scope: { type: 'estado', value: 'x' } }))
             .toEqual({ type: SCOPE_TYPES.MUNICIPIO, value: '14001' });
+    });
+});
+
+describe('useMunicipioMode multiseleccion', () => {
+    it('setMunicipios deja varios municipios sin valor unico', async () => {
+        const { result } = renderHook(() => useMunicipioMode({ activeLayerIds: [] }));
+        await act(async () => { result.current.setMunicipios(['14001', '14002']); });
+        expect(result.current.scope).toEqual({ type: SCOPE_TYPES.MUNICIPIO, value: null });
+        expect(result.current.selected).toEqual(['14001', '14002']);
     });
 });
