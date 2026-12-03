@@ -19,9 +19,11 @@ const normalize = (str) => String(str || '')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase();
 
+const NOMBRADOS_ZMG = ['14039', '14120', '14098', '14101'];
+
 const FUENTE_ZMG = 'https://iieg.gob.mx/ns/wp-content/uploads/2022/03/An%C3%A1lisis-General-del-%C3%81rea-Metropolitana-de-Guadalajara-2020.pdf';
 
-const Opcion = ({ label, detalle, meta, fuente, checked, onSelect, onQuitar, itemRef, multilinea = false, multiple = false }) => (
+const Opcion = ({ label, detalle, meta, pie, checked, onSelect, onQuitar, itemRef, multilinea = false, multiple = false }) => (
     <div
         ref={itemRef}
         className={[
@@ -31,38 +33,28 @@ const Opcion = ({ label, detalle, meta, fuente, checked, onSelect, onQuitar, ite
                 : checked ? 'bg-[#FFF3E6]' : 'hover:bg-orange/10',
         ].join(' ')}
     >
-        <button
-            type="button"
-            role={multiple ? 'checkbox' : 'radio'}
-            aria-checked={checked}
-            onClick={onSelect}
-            className="flex-1 min-w-0 flex items-center gap-2 px-2 py-1.5 text-left cursor-pointer"
-        >
-            <span className="flex-1 min-w-0">
-                <span className={`block text-[13px]/[19px] font-garet tracking-normal ${multilinea ? '' : 'truncate'} ${checked ? 'text-purple font-bold' : 'text-[#454545] group-hover:text-purple'}`}>
-                    {label}
+        <div className="flex-1 min-w-0">
+            <button
+                type="button"
+                role={multiple ? 'checkbox' : 'radio'}
+                aria-checked={checked}
+                onClick={onSelect}
+                className="w-full min-w-0 flex items-center gap-2 px-2 py-1.5 text-left cursor-pointer"
+            >
+                <span className="flex-1 min-w-0">
+                    <span className={`block text-[13px]/[19px] font-garet tracking-normal ${multilinea ? '' : 'truncate'} ${checked ? 'text-purple font-bold' : 'text-[#454545] group-hover:text-purple'}`}>
+                        {label}
+                    </span>
+                    {detalle && (
+                        <span className={`block text-[11px]/[15px] font-garet text-gray-500 mt-0.5 ${multilinea ? '' : 'truncate'}`}>{detalle}</span>
+                    )}
                 </span>
-                {detalle && (
-                    <span className={`block text-[11px]/[15px] font-garet text-gray-500 mt-0.5 ${multilinea ? '' : 'truncate'}`}>{detalle}</span>
+                {meta && !checked && (
+                    <span className="text-[10px] font-garet text-gray-400 tabular-nums shrink-0">{meta}</span>
                 )}
-            </span>
-            {meta && !checked && (
-                <span className="text-[10px] font-garet text-gray-400 tabular-nums shrink-0">{meta}</span>
-            )}
-        </button>
-        {fuente && (
-            <Tooltip content={fuente.etiqueta} placement="left" delay={300}>
-                <a
-                    href={fuente.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={fuente.etiqueta}
-                    className="size-6 shrink-0 flex items-center justify-center rounded-full hover:bg-white transition"
-                >
-                    <Icon name="info" className="size-4" />
-                </a>
-            </Tooltip>
-        )}
+            </button>
+            {pie && <div className="px-2 pb-1.5 -mt-0.5">{pie}</div>}
+        </div>
         {checked && (
             <button
                 type="button"
@@ -73,6 +65,25 @@ const Opcion = ({ label, detalle, meta, fuente, checked, onSelect, onQuitar, ite
                 <Icon name="close" className="size-3.5" />
             </button>
         )}
+    </div>
+);
+
+const PieZmg = ({ otros }) => (
+    <div className="font-garet text-[11px]/[15px] text-gray-500">
+        <p>
+            Guadalajara, Zapopan, Tlaquepaque, Tonalá y{' '}
+            <Tooltip content={otros.join(', ')} placement="top" triggerClassName="inline">
+                <span className="underline decoration-dotted underline-offset-2 cursor-help">{ZMG_CLAVES.length - NOMBRADOS_ZMG.length} municipios más</span>
+            </Tooltip>
+        </p>
+        <a
+            href={FUENTE_ZMG}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-block mt-0.5 text-purple hover:underline"
+        >
+            ¿Por qué son 10 municipios?
+        </a>
     </div>
 );
 
@@ -142,18 +153,24 @@ const MunicipioFilterPanel = ({ municipioMode, onClose }) => {
         label: t.label,
         tooltip: t.tooltip,
         accion: t.id === SCOPE_TYPES.MUNICIPIO && variosMunicipios
-            ? { icon: 'eliminar', etiqueta: 'Quitar todos los municipios', onClick: exit }
+            ? { icon: 'close', etiqueta: 'Quitar todos los municipios', onClick: exit }
             : undefined,
     }));
+
+    const otrosZmg = useMemo(() => (
+        allMunicipios
+            .filter(m => ZMG_CLAVES.includes(String(m.clave)) && !NOMBRADOS_ZMG.includes(String(m.clave)))
+            .map(m => m.nombre)
+            .sort((x, y) => x.localeCompare(y, 'es'))
+    ), [allMunicipios]);
 
     const opciones = useMemo(() => {
         if (tab === SCOPE_TYPES.ZMG) {
             return [{
                 key: ZMG_LABEL,
                 label: 'ZMG — Zona Metropolitana de Guadalajara',
-                detalle: `Guadalajara, Zapopan, Tlaquepaque, Tonalá y ${ZMG_CLAVES.length - 4} municipios más`,
                 valor: ZMG_LABEL,
-                fuente: { url: FUENTE_ZMG, etiqueta: 'Son 10 municipios según el Análisis General del Área Metropolitana de Guadalajara 2020 del IIEG' },
+                pie: <PieZmg otros={otrosZmg} />,
             }];
         }
         if (tab === SCOPE_TYPES.REGION) {
@@ -164,7 +181,7 @@ const MunicipioFilterPanel = ({ municipioMode, onClose }) => {
         return filteredMunicipios.map(m => ({
             key: String(m.clave), label: m.nombre, meta: String(m.clave), valor: String(m.clave),
         }));
-    }, [tab, filteredRegiones, filteredMunicipios]);
+    }, [tab, filteredRegiones, filteredMunicipios, otrosZmg]);
 
     const primerActivo = opciones.find(op => esActivo(tab, op.valor))?.valor;
 
@@ -250,7 +267,7 @@ const MunicipioFilterPanel = ({ municipioMode, onClose }) => {
                                     label={op.label}
                                     detalle={op.detalle}
                                     meta={op.meta}
-                                    fuente={op.fuente}
+                                    pie={op.pie}
                                     checked={checked}
                                     itemRef={op.valor === primerActivo ? seleccionadoRef : null}
                                     multilinea={tab === SCOPE_TYPES.ZMG}
