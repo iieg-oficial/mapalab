@@ -2,7 +2,6 @@
 import { useState } from 'react';
 import Icon from '@components/Icon';
 import BaseMapList from '@mapsComponents/BaseMapList';
-import SearchMenu from '@mapsComponents/SearchMenu';
 import ThemeMenu from '@mapsComponents/ThemeMenu';
 import EventoMenu from '@mapsComponents/EventoMenu';
 import EventoIconButton from '@mapsComponents/EventoIconButton';
@@ -65,21 +64,8 @@ const MenuButton = ({ icon, imageUrl, label, isHovered, hasActiveLayers = false,
     );
 };
 
-const createBaseItems = ({ isHovered, activeLayerIds, onToggleLayer, toggleMeasurementTools, toggleAnnotationTools, toolsButtonRef, areMeasurementToolsVisible, areAnnotationToolsVisible }) => [
+const createBaseItems = ({ isHovered, toggleMeasurementTools, toggleAnnotationTools, toolsButtonRef, areMeasurementToolsVisible, areAnnotationToolsVisible }) => [
     {
-        id: 'search',
-        hasMenu: true,
-        tooltip: 'Buscador por capas (Ctrl+K)',
-        menuContent: ({ closeButton } = {}) => <SearchMenu onToggleLayer={onToggleLayer} activeLayerIds={activeLayerIds} closeButton={closeButton} />,
-        renderComponent: ({ isMenuOpen }) => (
-            <MenuButton
-                icon="search"
-                label="Buscador"
-                isHovered={isHovered}
-                isMenuOpen={isMenuOpen}
-            />
-        )
-    }, {
         id: 'tools',
         hasMenu: true,
         tooltip: 'Herramientas',
@@ -196,6 +182,14 @@ const createEventoItems = ({ isHovered, activeLayerIds, onToggleLayer, eventos =
         ),
     }));
 
+export const createSearchItem = ({ onClick }) => ({
+    id: 'search',
+    hasMenu: false,
+    tooltip: 'Buscador por capas (Ctrl+K)',
+    onClick,
+    component: <MenuButton icon="search" label="Buscador" isHovered={false} />
+});
+
 export const createMenuItems = (props) => {
     return [
         ...createBaseItems(props),
@@ -204,4 +198,4 @@ export const createMenuItems = (props) => {
     ];
 };
 
-export const BASE_ITEMS_COUNT = 3;
+export const BASE_ITEMS_COUNT = 2;

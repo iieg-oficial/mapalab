@@ -1,3 +1,5 @@
+import { tokenize, tokensMatch } from '@services/searchTerms';
+
 export const buildCatalogoPath = ({ institucionSlug = null, capaSlug = null } = {}) => {
     const segments = ['catalogo'];
     if (institucionSlug) segments.push(institucionSlug);
@@ -74,14 +76,16 @@ export const fechaParamToFiltro = (param, { isRaster = false, periodicidad = nul
 };
 
 export const filterCapas = (capas, { institucionSlug = null, query = '' } = {}) => {
-    const q = query.trim().toLowerCase();
+    const queryTokens = tokenize(query);
     return capas.filter((capa) => {
         if (institucionSlug && capa.institucion?.slug !== institucionSlug) return false;
-        if (!q) return true;
-        const inName = capa.nombre?.toLowerCase().includes(q);
-        const inTags = (capa.searchTags || []).some((tag) => tag.toLowerCase().includes(q));
-        const inInstitucion = capa.institucion?.nombre?.toLowerCase().includes(q)
-            || capa.institucion?.slug?.toLowerCase().includes(q);
-        return inName || inTags || inInstitucion;
+        if (!queryTokens.length) return true;
+        const text = [
+            capa.nombre,
+            ...(capa.searchTags || []),
+            capa.institucion?.nombre,
+            capa.institucion?.slug
+        ].filter(Boolean).join(' ');
+        return tokensMatch(queryTokens, tokenize(text, { keepStopwords: true }));
     });
 };

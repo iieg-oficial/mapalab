@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { esCampoEditable } from '../helpers/atajoBuscador';
 
 const ID_BUSCADOR = 'buscador-capas';
 
@@ -10,7 +11,7 @@ const enfocarBuscador = () => {
     return true;
 };
 
-const useAtajosDelSider = ({ isMobile, handleToggleLock, setIsHovered, setAutoOpenMenuId }) => {
+const useAtajosDelSider = ({ isMobile, handleToggleLock, requestSearchFocus }) => {
     useEffect(() => {
         const handleKeyDown = (e) => {
             const tecla = e.key.toLowerCase();
@@ -22,14 +23,20 @@ const useAtajosDelSider = ({ isMobile, handleToggleLock, setIsHovered, setAutoOp
             if ((e.ctrlKey || e.metaKey) && tecla === 'k') {
                 e.preventDefault();
                 if (enfocarBuscador()) return;
-                setIsHovered(true);
-                setAutoOpenMenuId('search');
+                requestSearchFocus();
+                return;
+            }
+            const sinModificadores = !e.ctrlKey && !e.metaKey && !e.altKey;
+            if (e.key === '/' && sinModificadores && !esCampoEditable(e.target) && !esCampoEditable(document.activeElement)) {
+                e.preventDefault();
+                if (enfocarBuscador()) return;
+                requestSearchFocus();
             }
         };
 
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [isMobile, handleToggleLock, setIsHovered, setAutoOpenMenuId]);
+    }, [isMobile, handleToggleLock, requestSearchFocus]);
 };
 
 export default useAtajosDelSider;
