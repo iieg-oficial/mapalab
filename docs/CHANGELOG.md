@@ -8,6 +8,13 @@ y este proyecto se adhiere a [Versionado Semantico](https://semver.org/lang/es/)
 
 ## [No publicado]
 
+### Cambiado
+
+- El botón para quitar todos los municipios del selector es una X como la de cada municipio, y el segmento
+  tiene más aire.
+- En la opción ZMG, «6 municipios más» muestra sus nombres en un tooltip y la fuente del IIEG pasa a un
+  enlace debajo, «¿Por qué son 10 municipios?».
+
 ## [2.12.9] - 2026-12-03
 
 ### Agregado
