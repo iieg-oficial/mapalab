@@ -6,10 +6,14 @@ está en [`changelog/v1.md`](changelog/v1.md).
 El formato esta basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto se adhiere a [Versionado Semantico](https://semver.org/lang/es/).
 
-## [No publicado]
+## [2.12.10] - 2026-12-03
 
 ### Cambiado
 
+- El buscador de capas vive dentro del sider, debajo del logo; el subpanel aparece solo con resultados.
+  Con el sider contraído queda el icono suelto; al expandirlo el input toma el foco. Atajos Ctrl+K y /.
+- La búsqueda encuentra capas por su tema, subtema y grupo, por plurales y por frases escritas con `_`;
+  ordena primero por cuántas palabras coinciden. El catálogo ignora acentos.
 - El botón para quitar todos los municipios del selector es una X como la de cada municipio, y el segmento
   tiene más aire.
 - En la opción ZMG, «6 municipios más» muestra sus nombres en un tooltip y la fuente del IIEG pasa a un
