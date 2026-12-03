@@ -71,12 +71,12 @@ export const useMunicipioMode = ({ activeLayerIds }) => {
             return scope.value ? `Región ${scope.value}` : 'Región';
         }
         if (scope.type === SCOPE_TYPES.MUNICIPIO) {
-            if (!scope.value) return 'Municipios';
+            if (!scope.value) return selected.length > 1 ? `${selected.length} municipios` : 'Municipios';
             const match = allMunicipios.find(m => String(m.clave) === String(scope.value));
             return match?.nombre || String(scope.value);
         }
         return null;
-    }, [scope, allMunicipios]);
+    }, [scope, selected, allMunicipios]);
 
     const loadList = useCallback(async (force = false) => {
         if (listAbortRef.current) listAbortRef.current.abort();
