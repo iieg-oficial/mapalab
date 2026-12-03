@@ -1,9 +1,10 @@
-import { useMemo, useCallback, useRef, useState, useEffect } from 'react';
+import { useMemo, useCallback, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useMapsContext } from '@hooks/useMaps';
 import { useLayerLoading } from '@hooks/useLayerLoading';
 import { useSider, useSiderHover } from '@contexts/SiderContext';
 import { useSearch } from '@contexts/SearchContext';
+import useBuscadorDelSider from '@pages/maps/hooks/useBuscadorDelSider';
 import useAtajosDelSider from '@pages/maps/hooks/useAtajosDelSider';
 import { useOutsideClick } from '@hooks/useOutsideClick';
 import { useScrollEdges } from 'scroll-edges/react';
@@ -23,6 +24,7 @@ import { useMarcaIieg } from '@pages/maps/hooks/useMarcaIieg';
 import { useBadgeSeen, isBadgeSeen } from '@pages/maps/helpers/badgeSeenStore';
 import { useZenMode } from './ZenMode';
 import MenuItem from './MenuItem';
+import SiderSearch from './SiderSearch';
 import SiderEdgeButtons from './SiderEdgeButtons';
 import EnvBadge from './EnvBadge';
 import LogoIieg from './LogoIieg';
@@ -91,26 +93,12 @@ const MapSider = ({ className = '' }) => {
     const { isZenMode } = useZenMode();
     const { getContainerProps } = useScrollEdges({ mask: true });
     const [autoOpenMenuId, setAutoOpenMenuId] = useState(null);
-    const autoOpenProcessedRef = useRef(false);
     const navigate = useNavigate();
 
     const treatAsMobile = isMobile || isZenMode || lockMode === 'mobile';
 
-    useEffect(() => {
-        if (shouldAutoOpenSearch && !autoOpenProcessedRef.current) {
-            autoOpenProcessedRef.current = true;
-            clearAutoOpen();
-            setIsHovered(true);
-            setTimeout(() => {
-                setAutoOpenMenuId('search');
-            }, 300);
-        }
-    }, [shouldAutoOpenSearch, clearAutoOpen, setIsHovered]);
-
     useAutoOpenEventoFromUrl({ setAutoOpenMenuId, setIsHovered });
     useAbrirMapasBaseConTema({ setAutoOpenMenuId, setIsHovered, abrirSider: treatAsMobile && !isOpen ? toggleSider : null });
-
-    useAtajosDelSider({ isMobile, handleToggleLock, setIsHovered, setAutoOpenMenuId });
 
     const { handleMouseEnter, handleMouseLeave } = useSiderHover({
         setIsHovered,
@@ -120,6 +108,12 @@ const MapSider = ({ className = '' }) => {
         lockMode
     });
 
+    const { focusRequest, requestSearchFocus, handleSearchFocusChange, handleSiderMouseLeave } = useBuscadorDelSider({
+        treatAsMobile, isOpen, toggleSider, setIsHovered, openMenusCount, siderRef, handleMouseLeave, shouldAutoOpenSearch, clearAutoOpen
+    });
+
+    useAtajosDelSider({ isMobile, handleToggleLock, requestSearchFocus });
+
     useOutsideClick([siderRef], () => {
         if (treatAsMobile && isOpen && openMenusCount === 0) closeSider();
     });
@@ -127,7 +121,7 @@ const MapSider = ({ className = '' }) => {
     const width = treatAsMobile ? (isOpen ? expandedWidth : mobileWidth) : (isHovered ? expandedWidth : collapsedWidth);
     const isExpanded = treatAsMobile
         ? isOpen
-        : (lockMode === 'expanded' ? true : (lockMode === 'collapsed' ? false : isHovered));
+        : (lockMode === 'expanded' ? true : isHovered);
 
     const handleToggleTools = useCallback(() => {
         if (!areMeasurementToolsVisible) trackMeasurementPanelOpen();
@@ -239,7 +233,7 @@ const MapSider = ({ className = '' }) => {
                     width: `${width}px`
                 }}
                 onMouseEnter={!treatAsMobile ? (e) => { if (!e.target?.closest?.('[data-sider-nohover]')) handleMouseEnter(); } : undefined}
-                onMouseLeave={!treatAsMobile ? handleMouseLeave : undefined}
+                onMouseLeave={!treatAsMobile ? handleSiderMouseLeave : undefined}
             >
                 <div
                     className="shrink-0 flex justify-center relative"
@@ -269,7 +263,16 @@ const MapSider = ({ className = '' }) => {
                         funEvento={showGlobalFunButton ? globalFactsEvento : null}
                     />
                 </div>
-                {(!treatAsMobile || isOpen) && (
+                {(!treatAsMobile || isOpen) && (<>
+                    <SiderSearch
+                        isExpanded={isExpanded}
+                        treatAsMobile={treatAsMobile}
+                        focusRequest={focusRequest}
+                        onExpand={requestSearchFocus}
+                        onFocusChange={handleSearchFocusChange}
+                        onToggleLayer={onToggleLayer}
+                        activeLayerIds={contextActiveLayerIds}
+                    />
                     <div {...getContainerProps({ className: `flex-1 flex flex-col gap-3 px-3 ${HIDDEN_SCROLLBAR}` })}>
                         <div className="bg-[#F9FBFF] rounded-[8px] py-2 flex flex-col gap-3">
                             <MenuGroup items={menuItems.slice(0, baseItemsEnd)} isMobileView={treatAsMobile} autoOpenMenuId={autoOpenMenuId} clearAutoOpenMenu={clearAutoOpenMenu} />
@@ -281,7 +284,7 @@ const MapSider = ({ className = '' }) => {
                         )}
                         <MenuGroup items={menuItems.slice(eventItemsEnd)} isMobileView={treatAsMobile} autoOpenMenuId={autoOpenMenuId} clearAutoOpenMenu={clearAutoOpenMenu} />
                     </div>
-                )}
+                </>)}
 
                 <LogoIieg isExpanded={isExpanded} visible={!treatAsMobile || isOpen} onClick={handleIiegLogoClick} />
             </aside>
