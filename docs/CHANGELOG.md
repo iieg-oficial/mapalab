@@ -8,6 +8,16 @@ y este proyecto se adhiere a [Versionado Semantico](https://semver.org/lang/es/)
 
 ## [No publicado]
 
+## [2.12.8] - 2026-12-03
+
+### Corregido
+
+- Una capa vectorial nunca filtra por `TIME`, aunque tenga `time_enabled`. El visor mandaba el filtro
+  de fecha como `TIME=<expresión CQL>` y GeoServer respondía `Invalid date`: en producción, mortalidad
+  adulta y participación ciudadana tenían la casilla encendida y el periodo no cambiaba el mapa.
+  `timeEnabled` sale apagado en el árbol para `point`, `line` y `polygon`; los rásters y las capas sin
+  clasificar lo conservan. El caché del árbol sube a esquema 7 y se reconstruye solo.
+
 ## [2.12.7] - 2026-12-02
 
 ### Corregido
