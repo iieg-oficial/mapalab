@@ -24,8 +24,9 @@ def _resolve_acervo_icon(raw: str | None) -> str | None:
     return f'/acervo/{raw.lstrip("/")}'
 
 
-_TREE_SCHEMA = '6'
+_TREE_SCHEMA = '7'
 _ETAG_PREFIX = f'W/"{_TREE_SCHEMA}-'
+_GEOMETRIAS_VECTORIALES = frozenset({'point', 'line', 'polygon'})
 
 _MEM_LOCK = threading.Lock()
 _MEM_TTL_SECONDS = 30
@@ -75,7 +76,7 @@ def _layer_to_wms_config(layer: Layer, workspace_map: dict[str, Workspace]) -> O
         'antialias': layer.antialias or 'text',
         'wfsAvailable': layer.wfs_available,
         'wfsLayerName': layer.wfs_layer_name,
-        'timeEnabled': layer.time_enabled,
+        'timeEnabled': bool(layer.time_enabled) and layer.geometry_type not in _GEOMETRIAS_VECTORIALES,
         'timeStylePattern': layer.time_style_pattern,
         'metadataLayer': layer.metadata_layer,
         'legendVersion': ws.legend_version,
