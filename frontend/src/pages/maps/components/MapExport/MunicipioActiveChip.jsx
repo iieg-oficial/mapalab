@@ -7,11 +7,12 @@ import { useSider } from '@contexts/SiderContext';
 import { useClearance } from '@hooks/useClearance';
 import { trackMunicipioPanelOpen } from '@services/analyticsService';
 import { SCOPE_TYPES } from '@pages/maps/hooks/useMunicipioMode';
+import { textoNombres } from '@pages/maps/helpers/nombresMunicipios';
 import MunicipioFilterPanel from './MunicipioFilterPanel';
 
 const MunicipioActiveChip = () => {
     const { municipioMode } = useMapsContext();
-    const { active, scope, scopeLabel, exit, sourceId, error } = municipioMode || {};
+    const { active, scope, scopeLabel, exit, sourceId, error, municipioContext } = municipioMode || {};
     const [closeHovered, setCloseHovered] = useState(false);
     const [isOpen, setIsOpen] = useState(false);
     const anchorRef = useRef(null);
@@ -23,6 +24,8 @@ const MunicipioActiveChip = () => {
     if (!active || !scope?.type) return null;
 
     const displayLabel = scope.type === SCOPE_TYPES.ZMG ? 'ZMG' : scopeLabel;
+    const nombres = municipioContext?.nombres || [];
+    const ayuda = nombres.length > 1 ? textoNombres(nombres) : 'Click para cambiar de municipio';
 
     const handleSetOpen = (open) => {
         setIsOpen(open);
@@ -56,7 +59,7 @@ const MunicipioActiveChip = () => {
                             <Icon name="cerrar" state={closeHovered ? 'hover' : 'normal'} className="size-7" />
                         </button>
                     </Tooltip>
-                    <Tooltip content={error ? `No se pudo cargar la información de municipios: ${error.message}. Abre el selector para reintentar` : 'Click para cambiar de municipio'} placement="bottom" delay={300}>
+                    <Tooltip content={error ? `No se pudo cargar la información de municipios: ${error.message}. Abre el selector para reintentar` : ayuda} placement="bottom" delay={300}>
                         <button
                             ref={anchorRef}
                             type="button"

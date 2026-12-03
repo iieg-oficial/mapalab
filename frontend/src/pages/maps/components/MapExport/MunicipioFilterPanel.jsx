@@ -4,13 +4,14 @@ import Loading from '@components/Loading';
 import ScrollContainer from '@components/ScrollContainer';
 import PanelHoja from '@components/PanelHoja';
 import Segmented from '@components/Segmented';
+import Tooltip from '@components/Tooltip';
 import { useDebounce } from '@hooks/useDebounce';
 import { SCOPE_TYPES, ZMG_LABEL, ZMG_CLAVES } from '@pages/maps/hooks/useMunicipioMode';
 
 const TABS = [
     { id: SCOPE_TYPES.MUNICIPIO, label: 'Municipios', titulo: 'Vista por municipio', tooltip: 'Enfoca el mapa en uno o varios municipios' },
     { id: SCOPE_TYPES.REGION, label: 'Regiones', titulo: 'Vista por región', tooltip: 'Enfoca el mapa en una región del estado' },
-    { id: SCOPE_TYPES.ZMG, label: 'ZMG', titulo: 'Vista por zona metropolitana', tooltip: 'Enfoca el mapa en la Zona Metropolitana de Guadalajara' },
+    { id: SCOPE_TYPES.ZMG, label: 'ZMG', titulo: 'Vista metropolitana', tooltip: 'Enfoca el mapa en la Zona Metropolitana de Guadalajara' },
 ];
 
 const normalize = (str) => String(str || '')
@@ -18,7 +19,9 @@ const normalize = (str) => String(str || '')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase();
 
-const Opcion = ({ label, detalle, meta, checked, onSelect, onQuitar, itemRef, multilinea = false, multiple = false }) => (
+const FUENTE_ZMG = 'https://iieg.gob.mx/ns/wp-content/uploads/2022/03/An%C3%A1lisis-General-del-%C3%81rea-Metropolitana-de-Guadalajara-2020.pdf';
+
+const Opcion = ({ label, detalle, meta, fuente, checked, onSelect, onQuitar, itemRef, multilinea = false, multiple = false }) => (
     <div
         ref={itemRef}
         className={[
@@ -47,6 +50,19 @@ const Opcion = ({ label, detalle, meta, checked, onSelect, onQuitar, itemRef, mu
                 <span className="text-[10px] font-garet text-gray-400 tabular-nums shrink-0">{meta}</span>
             )}
         </button>
+        {fuente && (
+            <Tooltip content={fuente.etiqueta} placement="left" delay={300}>
+                <a
+                    href={fuente.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={fuente.etiqueta}
+                    className="size-6 shrink-0 flex items-center justify-center rounded-full hover:bg-white transition"
+                >
+                    <Icon name="info" className="size-4" />
+                </a>
+            </Tooltip>
+        )}
         {checked && (
             <button
                 type="button"
@@ -120,6 +136,15 @@ const MunicipioFilterPanel = ({ municipioMode, onClose }) => {
     };
 
     const multiple = tab === SCOPE_TYPES.MUNICIPIO;
+    const variosMunicipios = active && scope?.type === SCOPE_TYPES.MUNICIPIO && (selected || []).length > 1;
+    const opcionesTabs = TABS.map(t => ({
+        value: t.id,
+        label: t.label,
+        tooltip: t.tooltip,
+        accion: t.id === SCOPE_TYPES.MUNICIPIO && variosMunicipios
+            ? { icon: 'eliminar', etiqueta: 'Quitar todos los municipios', onClick: exit }
+            : undefined,
+    }));
 
     const opciones = useMemo(() => {
         if (tab === SCOPE_TYPES.ZMG) {
@@ -128,6 +153,7 @@ const MunicipioFilterPanel = ({ municipioMode, onClose }) => {
                 label: 'ZMG — Zona Metropolitana de Guadalajara',
                 detalle: `Guadalajara, Zapopan, Tlaquepaque, Tonalá y ${ZMG_CLAVES.length - 4} municipios más`,
                 valor: ZMG_LABEL,
+                fuente: { url: FUENTE_ZMG, etiqueta: 'Son 10 municipios según el Análisis General del Área Metropolitana de Guadalajara 2020 del IIEG' },
             }];
         }
         if (tab === SCOPE_TYPES.REGION) {
@@ -184,7 +210,7 @@ const MunicipioFilterPanel = ({ municipioMode, onClose }) => {
                 <Segmented
                     variant="panel"
                     ariaLabel="Tipo de selección"
-                    options={TABS.map(t => ({ value: t.id, label: t.label, tooltip: t.tooltip }))}
+                    options={opcionesTabs}
                     value={tab}
                     onChange={setTab}
                 />
@@ -224,6 +250,7 @@ const MunicipioFilterPanel = ({ municipioMode, onClose }) => {
                                     label={op.label}
                                     detalle={op.detalle}
                                     meta={op.meta}
+                                    fuente={op.fuente}
                                     checked={checked}
                                     itemRef={op.valor === primerActivo ? seleccionadoRef : null}
                                     multilinea={tab === SCOPE_TYPES.ZMG}

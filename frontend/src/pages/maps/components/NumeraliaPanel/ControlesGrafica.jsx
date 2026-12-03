@@ -1,5 +1,6 @@
 import Segmented from '@components/Segmented';
 import DropdownPill from '@components/DropdownPill';
+import { textoNombres } from '@pages/maps/helpers/nombresMunicipios';
 
 const EJES = [
     { value: 'municipio', label: 'Municipio' },
@@ -39,6 +40,9 @@ const ControlesGrafica = ({
                     resumen={(elegidas) => (elegidas.length === 1
                         ? columnas.find(c => c.clave === elegidas[0])?.nombre
                         : `${elegidas.length} municipios`)}
+                    detalle={(elegidas) => (elegidas.length > 1
+                        ? textoNombres(elegidas.map(c => columnas.find(col => col.clave === c)?.nombre).filter(Boolean))
+                        : null)}
                     opciones={columnas.map(c => ({ valor: c.clave, texto: c.nombre }))}
                 />
             )}
