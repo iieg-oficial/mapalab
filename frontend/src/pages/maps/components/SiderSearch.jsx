@@ -23,6 +23,7 @@ const SiderSearch = ({
     const [query, setQuery] = useState('');
     const [dismissed, setDismissed] = useState(false);
     const [seleccionado, setSeleccionado] = useState(false);
+    const [enfocado, setEnfocado] = useState(false);
     const debouncedQuery = useDebounce(query, 500);
     const { groups, count, isLoading } = useLayerSearch(debouncedQuery);
     const inputRef = useRef(null);
@@ -139,10 +140,10 @@ const SiderSearch = ({
                     type="text"
                     value={query}
                     onChange={handleChange}
-                    onFocus={() => { setDismissed(false); setSeleccionado(!autoFocusRef.current); onFocusChange(!autoFocusRef.current); }}
+                    onFocus={() => { setEnfocado(true); setDismissed(false); setSeleccionado(!autoFocusRef.current); onFocusChange(!autoFocusRef.current); }}
                     onPointerDown={keepOpen}
                     onKeyDown={keepOpen}
-                    onBlur={() => { setSeleccionado(false); onFocusChange(false); }}
+                    onBlur={() => { setEnfocado(false); setSeleccionado(false); onFocusChange(false); }}
                     placeholder={`¿Qué quieres buscar? (${ATAJO_BUSCADOR})`}
                     autoComplete="off"
                     aria-label="Buscar capas"
@@ -175,7 +176,7 @@ const SiderSearch = ({
                 >
                     {isLoading
                         ? <Loading visible={true} size="w-5 h-5" border="border-2" color="border-[#703088]" />
-                        : <Icon name="searchLayer" state={seleccionado ? 'hover' : 'normal'} className="size-8" />}
+                        : <Icon name="searchLayer" state={enfocado ? 'hover' : 'normal'} className="size-8" />}
                 </button>
             </div>
 
