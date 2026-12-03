@@ -4,6 +4,7 @@ import Tooltip from '@components/Tooltip';
 import { useSider } from '@contexts/SiderContext';
 import { trackMunicipioPanelOpen } from '@services/analyticsService';
 import { SCOPE_TYPES } from '@pages/maps/hooks/useMunicipioMode';
+import { textoNombres } from '@pages/maps/helpers/nombresMunicipios';
 import MunicipioFilterPanel from './MunicipioFilterPanel';
 
 const buildLabel = (municipioMode) => {
@@ -41,10 +42,12 @@ const MunicipioFilterButton = ({ municipioMode, onOpenChange, collapsed = false 
     const label = buildLabel(municipioMode);
     const isActive = !!municipioMode.scope?.type && municipioMode.active;
     const showLabel = !isMobile && !collapsed;
+    const nombres = isActive ? (municipioMode.municipioContext?.nombres || []) : [];
+    const ayuda = nombres.length > 1 ? textoNombres(nombres) : 'Vista por municipio';
 
     return (
         <div className={`flex flex-col relative ${showLabel ? 'flex-1 min-w-0' : ''}`}>
-            <Tooltip content="Vista por municipio" placement="top" delay={300}>
+            <Tooltip content={ayuda} placement="top" delay={300}>
                 <button
                     ref={anchorRef}
                     type="button"

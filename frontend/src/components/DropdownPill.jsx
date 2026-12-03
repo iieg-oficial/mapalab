@@ -2,11 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Icon from '@components/Icon';
 import ScrollContainer from '@components/ScrollContainer';
+import Tooltip from '@components/Tooltip';
 
 const ANCHO = 256;
 const SEPARACION = 8;
 
-const DropdownPill = ({ valor, onCambio, opciones, etiqueta, className = '', multiple = false, resumen }) => {
+const DropdownPill = ({ valor, onCambio, opciones, etiqueta, className = '', multiple = false, resumen, detalle }) => {
     const [posicion, setPosicion] = useState(null);
     const anclaRef = useRef(null);
 
@@ -16,6 +17,8 @@ const DropdownPill = ({ valor, onCambio, opciones, etiqueta, className = '', mul
     const texto = multiple
         ? (resumen ? resumen(elegidas) : `${elegidas.length} seleccionados`)
         : (actual?.texto || '—');
+
+    const ayuda = multiple && detalle ? detalle(elegidas) : null;
 
     const alternar = (opcion) => {
         if (!multiple) {
@@ -58,20 +61,24 @@ const DropdownPill = ({ valor, onCambio, opciones, etiqueta, className = '', mul
         };
     }, [abierto, ubicar]);
 
+    const boton = (
+        <button
+            ref={anclaRef}
+            type="button"
+            onClick={() => (abierto ? setPosicion(null) : ubicar())}
+            aria-label={etiqueta}
+            aria-expanded={abierto}
+            aria-haspopup="listbox"
+            className={`h-7 flex items-center gap-2 max-w-52 pl-3 pr-2.5 rounded-lg border bg-[#EAEFFA] font-garet text-[12px]/[16px] font-bold text-purple tracking-normal transition-colors cursor-pointer ${abierto ? 'border-purple' : 'border-[#EAEFFA] hover:border-purple'}`}
+        >
+            <span className="truncate">{texto}</span>
+            <Icon name="chevron" className={`size-2.5 shrink-0 transition-transform ${abierto ? 'rotate-180' : ''}`} />
+        </button>
+    );
+
     return (
         <span className={`relative inline-flex ${className}`}>
-            <button
-                ref={anclaRef}
-                type="button"
-                onClick={() => (abierto ? setPosicion(null) : ubicar())}
-                aria-label={etiqueta}
-                aria-expanded={abierto}
-                aria-haspopup="listbox"
-                className={`h-7 flex items-center gap-2 max-w-52 pl-3 pr-2.5 rounded-lg border bg-[#EAEFFA] font-garet text-[12px]/[16px] font-bold text-purple tracking-normal transition-colors cursor-pointer ${abierto ? 'border-purple' : 'border-[#EAEFFA] hover:border-purple'}`}
-            >
-                <span className="truncate">{texto}</span>
-                <Icon name="chevron" className={`size-2.5 shrink-0 transition-transform ${abierto ? 'rotate-180' : ''}`} />
-            </button>
+            {ayuda ? <Tooltip content={ayuda} placement="top" delay={300} triggerClassName="inline-flex">{boton}</Tooltip> : boton}
 
             {abierto && createPortal(
                 <div

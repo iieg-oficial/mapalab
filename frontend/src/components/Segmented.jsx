@@ -63,6 +63,7 @@ const Segmented = ({ options, value, onChange, disabled = false, compact = false
                             ${estilo.boton(compact, Boolean(option.icon))} font-garet font-bold
                             inline-flex items-center justify-center
                             transition-colors duration-200 ease-in-out select-none
+                            ${option.accion ? 'pr-6' : ''}
                             ${isSelected ? estilo.activo : (option.disabled && estilo.apagado ? estilo.apagado : estilo.inactivo)}
                             ${apagado ? 'cursor-not-allowed' : 'cursor-pointer'}
                         `}
@@ -73,9 +74,25 @@ const Segmented = ({ options, value, onChange, disabled = false, compact = false
                     </button>
                 );
 
-                return option.tooltip
-                    ? <Tooltip key={option.value} content={option.tooltip} triggerClassName={estilo.disparador}>{button}</Tooltip>
+                const conTooltip = option.tooltip
+                    ? <Tooltip key={option.value} content={option.tooltip} triggerClassName={`${estilo.disparador} flex`}>{button}</Tooltip>
                     : button;
+                if (!option.accion) return conTooltip;
+                return (
+                    <span key={option.value} className={`relative flex ${estilo.disparador}`}>
+                        {conTooltip}
+                        <Tooltip content={option.accion.etiqueta} placement="top" delay={300} triggerClassName="absolute right-1 top-1/2 -translate-y-1/2">
+                            <button
+                                type="button"
+                                onClick={(e) => { e.stopPropagation(); option.accion.onClick(); }}
+                                aria-label={option.accion.etiqueta}
+                                className="size-5 flex items-center justify-center rounded-full hover:bg-white transition cursor-pointer"
+                            >
+                                <Icon name={option.accion.icon} state="hover" className="size-3.5" />
+                            </button>
+                        </Tooltip>
+                    </span>
+                );
             })}
         </div>
     );

@@ -61,8 +61,10 @@ def _metadato_with_acervo(metadato: Optional[list], acervo_base: str) -> Optiona
         if not enlace:
             continue
         if acervo_base and not enlace.startswith('http'):
-            filename = enlace.lstrip('/')
-            if 'TXT' in (nombre or '').upper() or enlace.lower().endswith('.txt'):
+            filename = enlace.lstrip('/').removeprefix('mapalab/')
+            if filename.startswith('metadata/'):
+                enlace = f"{acervo_base}/mapalab/{filename}"
+            elif 'TXT' in (nombre or '').upper() or enlace.lower().endswith('.txt'):
                 enlace = f"{acervo_base}/mapalab/metadata/txt/{filename}"
             elif 'XLSX' in (nombre or '').upper() or enlace.lower().endswith('.xlsx'):
                 enlace = f"{acervo_base}/mapalab/metadata/xlsx/{filename}"
