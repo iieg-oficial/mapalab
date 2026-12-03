@@ -26,6 +26,8 @@ y este proyecto se adhiere a [Versionado Semantico](https://semver.org/lang/es/)
 ### Corregido
 
 - Los títulos del selector de municipios ya no saltan de línea.
+- El enlace del metadato ya no duplica `metadata/txt/` ni `metadata/xlsx/` cuando mariachi guarda la ruta
+  completa del objeto; 58 enlaces de producción daban 404 (mortalidades, localidades indígenas y otras).
 
 ## [2.12.8] - 2026-12-03
 
