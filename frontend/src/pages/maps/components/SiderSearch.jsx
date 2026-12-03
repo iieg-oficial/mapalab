@@ -14,7 +14,6 @@ const SiderSearch = ({
     isExpanded,
     treatAsMobile,
     focusRequest,
-    onExpand,
     onFocusChange,
     onToggleLayer,
     activeLayerIds
@@ -78,11 +77,6 @@ const SiderSearch = ({
 
     useEffect(() => () => onFocusChangeRef.current(false), []);
 
-    const handleExpand = () => {
-        pendingFocusRef.current = true;
-        onExpand();
-    };
-
     const keepOpen = () => {
         autoFocusRef.current = false;
         setSeleccionado(true);
@@ -103,21 +97,7 @@ const SiderSearch = ({
 
     const handleClose = () => setDismissed(true);
 
-    if (!isExpanded) {
-        return (
-            <div className="px-3 pb-3">
-                <button
-                    type="button"
-                    onClick={handleExpand}
-                    aria-label={`Buscar capas (${ATAJO_BUSCADOR})`}
-                    title={`Buscador por capas (${ATAJO_BUSCADOR})`}
-                    className="w-full h-12 rounded-[8px] bg-transparent text-[#703088] hover:bg-[#F9FBFF] focus-visible:bg-[#F9FBFF] transition-colors flex items-center justify-center cursor-pointer"
-                >
-                    <Icon name="searchLayer" state="normal" className="size-8" />
-                </button>
-            </div>
-        );
-    }
+    if (!isExpanded) return null;
 
     const showPanel = !!debouncedQuery && !dismissed && !(isLoading && count === 0);
     const results = (closeButton) => (

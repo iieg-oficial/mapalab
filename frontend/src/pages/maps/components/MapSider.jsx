@@ -9,7 +9,7 @@ import useAtajosDelSider from '@pages/maps/hooks/useAtajosDelSider';
 import { useOutsideClick } from '@hooks/useOutsideClick';
 import { useScrollEdges } from 'scroll-edges/react';
 import Logo from '@components/Logo';
-import { createMenuItems, BASE_ITEMS_COUNT } from '@pages/maps/helpers/menuItems';
+import { createMenuItems, createSearchItem, BASE_ITEMS_COUNT } from '@pages/maps/helpers/menuItems';
 import { SIDER_TRANSITION_TIMING, SIDER_LOCK_LABELS } from '@constants/sider';
 import { HIDDEN_SCROLLBAR } from '@constants/global';
 import { useEventoContext } from '@hooks/useEvento';
@@ -268,13 +268,13 @@ const MapSider = ({ className = '' }) => {
                         isExpanded={isExpanded}
                         treatAsMobile={treatAsMobile}
                         focusRequest={focusRequest}
-                        onExpand={requestSearchFocus}
                         onFocusChange={handleSearchFocusChange}
                         onToggleLayer={onToggleLayer}
                         activeLayerIds={contextActiveLayerIds}
                     />
                     <div {...getContainerProps({ className: `flex-1 flex flex-col gap-3 px-3 ${HIDDEN_SCROLLBAR}` })}>
                         <div className="bg-[#F9FBFF] rounded-[8px] py-2 flex flex-col gap-3">
+                            {!isExpanded && <MenuGroup items={[createSearchItem({ onClick: requestSearchFocus })]} isMobileView={treatAsMobile} autoOpenMenuId={autoOpenMenuId} clearAutoOpenMenu={clearAutoOpenMenu} />}
                             <MenuGroup items={menuItems.slice(0, baseItemsEnd)} isMobileView={treatAsMobile} autoOpenMenuId={autoOpenMenuId} clearAutoOpenMenu={clearAutoOpenMenu} />
                         </div>
                         {!treatAsMobile && eventCount > 0 && (

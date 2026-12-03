@@ -182,6 +182,14 @@ const createEventoItems = ({ isHovered, activeLayerIds, onToggleLayer, eventos =
         ),
     }));
 
+export const createSearchItem = ({ onClick }) => ({
+    id: 'search',
+    hasMenu: false,
+    tooltip: 'Buscador por capas (Ctrl+K)',
+    onClick,
+    component: <MenuButton icon="search" label="Buscador" isHovered={false} />
+});
+
 export const createMenuItems = (props) => {
     return [
         ...createBaseItems(props),
