@@ -6,6 +6,12 @@ está en [`changelog/v1.md`](changelog/v1.md).
 El formato esta basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto se adhiere a [Versionado Semantico](https://semver.org/lang/es/).
 
+## [2.12.11] - 2026-12-03
+
+### Cambiado
+
+- El icono del buscador es el de los temas: gris con detalle y morado solo con el input seleccionado.
+
 ## [2.12.10] - 2026-12-03
 
 ### Cambiado

@@ -112,7 +112,7 @@ const SiderSearch = ({
                     title={`Buscador por capas (${ATAJO_BUSCADOR})`}
                     className="w-full h-12 rounded-[8px] bg-transparent text-[#703088] hover:bg-[#F9FBFF] focus-visible:bg-[#F9FBFF] transition-colors flex items-center justify-center cursor-pointer"
                 >
-                    <Icon name="searchField" className="size-8" />
+                    <Icon name="search" state="normal" className="size-8" />
                 </button>
             </div>
         );
@@ -175,7 +175,7 @@ const SiderSearch = ({
                 >
                     {isLoading
                         ? <Loading visible={true} size="w-5 h-5" border="border-2" color="border-[#703088]" />
-                        : <Icon name="searchField" className="size-8" />}
+                        : <Icon name="search" state={seleccionado ? 'hover' : 'normal'} className="size-8" />}
                 </button>
             </div>
 

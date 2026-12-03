@@ -54,11 +54,6 @@ const icons = {
             <line x1="15.5" y1="9" x2="15.5" y2="20" />
         </svg>
     ),
-    searchField: (
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true">
-            <path d="m22.854 22.427-3.979-3.986m2.205-5.327a7.54 7.54 0 1 1-7.54-7.541 7.54 7.54 0 0 1 7.54 7.54Z" />
-        </svg>
-    ),
     close: (
         <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <line x1="18" y1="6" x2="6" y2="18" />
