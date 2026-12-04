@@ -4,7 +4,14 @@ import { fetchShare } from '@services/shareService';
 import { useShareDeserializer } from '@pages/maps/hooks/useShareDeserializer';
 import { useShareSerializer } from '@pages/maps/hooks/useShareSerializer';
 
-const ESTADO_INICIAL = { pasos: [], texto: '', url: '', error: '', activo: false, aplicado: false };
+const ESTADO_INICIAL = { pasos: [], texto: '', url: '', fuentes: [], error: '', activo: false, aplicado: false };
+
+const FORMATO = new Intl.NumberFormat('es-MX');
+
+export const lineaFuente = ({ capa, municipio, year, conteo }) => {
+    const partes = [capa, municipio, year].filter(Boolean).join(' · ');
+    return `Fuente: ${partes} → ${FORMATO.format(conteo)}`;
+};
 
 const actualizarPaso = (pasos, evento) => {
     const indice = pasos.findLastIndex(p => p.tool === evento.tool && p.estado === 'inicio');
@@ -54,6 +61,8 @@ export const useAsistente = () => {
             } else if (evento.tipo === 'mapa') {
                 setEstado(e => ({ ...e, url: evento.url }));
                 pendientes.push(aplicarMapa(evento.id));
+            } else if (evento.tipo === 'fuente') {
+                setEstado(e => ({ ...e, fuentes: [...e.fuentes, evento] }));
             } else if (evento.tipo === 'texto') {
                 setEstado(e => ({ ...e, texto: e.texto + evento.contenido }));
             } else if (evento.tipo === 'error') {

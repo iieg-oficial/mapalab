@@ -7,7 +7,8 @@ _URL = re.compile(r'\s*https?://\S+', re.IGNORECASE)
 _COLGANTE = re.compile(r'[^.!?\n]*\b(?:verlo|verla|enlace|link|aqu[ií])\b[^.!?\n]*[:.]?\s*$', re.IGNORECASE)
 _PROMESA_MAPA = re.compile(
     r'(?:aqu[ií] (?:tienes|est[aá])|he creado|\bcreé\b|\barmé\b|ya (?:est[aá]|puse|qued[oó])|te muestro|abr[ií])[^.!?\n]{0,40}\b(?:mapa|comparador)\b'
-    r'|\b(?:mapa|comparador)\b[^.!?\n]{0,30}\b(?:listo|creado|abierto|actualizado)\b',
+    r'|\b(?:mapa|comparador)\b[^.!?\n]{0,30}\b(?:listo|creado|abierto|actualizado)\b'
+    r'|\bhaz clic\b|\b[áa]brelo\b',
     re.IGNORECASE,
 )
 

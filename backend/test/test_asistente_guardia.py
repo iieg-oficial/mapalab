@@ -45,3 +45,7 @@ def test_limpiar_no_toca_un_texto_sin_url() -> None:
 
 def test_hay_respaldo_para_cada_problema() -> None:
     assert set(RESPALDOS) == {'cifra', 'mapa'}
+
+
+def test_mandar_a_hacer_clic_sin_mapa_es_problema() -> None:
+    assert problema('Para verlas en el mapa, haz clic para abrirlo.', '', hubo_mapa=False) == 'mapa'

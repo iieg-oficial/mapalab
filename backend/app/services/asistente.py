@@ -15,6 +15,7 @@ MAX_RESULTADO = 3000
 INSTRUCCIONES = (
     'Eres el asistente de MapaLab del IIEG Jalisco. Responde en español, en dos o tres frases. '
     'Usa las tools para buscar capas, contar y crear mapas; no inventes datos, ids ni enlaces. '
+    'Cada cifra va con el nombre de la capa de donde salió. '
     'Si te piden ver algo en el mapa, termina creando el mapa. No escribas la url del mapa: el visor lo abre solo.'
 )
 
@@ -90,6 +91,28 @@ async def _chat(cliente: httpx.AsyncClient, mensajes: list[dict], tools: list[di
     return respuesta.json()['message']
 
 
+def _claves_de(texto: str) -> dict[str, str]:
+    try:
+        datos = json.loads(texto)
+    except ValueError:
+        return {}
+    return {str(m['clave']): m['nombre'] for m in datos if isinstance(m, dict) and 'clave' in m and 'nombre' in m} if isinstance(datos, list) else {}
+
+
+def _fuente_de(texto: str, claves: Optional[dict[str, str]] = None) -> Optional[dict]:
+    try:
+        datos = json.loads(texto)
+    except ValueError:
+        return None
+    if not isinstance(datos, dict) or 'conteo' not in datos:
+        return None
+    filtros = datos.get('filtros') or {}
+    municipio = filtros.get('municipio')
+    municipio = (claves or {}).get(str(municipio), municipio)
+    fuente = {'capa': datos.get('capa'), 'id': datos.get('id'), 'conteo': datos['conteo'], 'municipio': municipio, 'year': filtros.get('year')}
+    return {k: v for k, v in fuente.items() if v is not None}
+
+
 def _mapa_de(texto: str) -> Optional[dict]:
     try:
         datos = json.loads(texto)
@@ -103,6 +126,7 @@ def _mapa_de(texto: str) -> Optional[dict]:
 async def responder(pregunta: str) -> AsyncIterator[str]:
     mensajes: list[dict] = [{'role': 'user', 'content': f'{INSTRUCCIONES}\n\n{pregunta}'}]
     evidencia, hubo_mapa, reintentado = [pregunta], False, False
+    claves: dict[str, str] = {}
     async with httpx.AsyncClient() as cliente:
         try:
             tools = await _tools_ollama(cliente)
@@ -126,6 +150,11 @@ async def responder(pregunta: str) -> AsyncIterator[str]:
                     yield _evento('paso', tool=nombre, etiqueta=ETIQUETAS.get(nombre, nombre), estado='inicio')
                     texto, fallo = await _llamar_tool(cliente, nombre, argumentos)
                     yield _evento('paso', tool=nombre, etiqueta=ETIQUETAS.get(nombre, nombre), estado='error' if fallo else 'fin')
+                    if not fallo and nombre == 'municipio':
+                        claves.update(_claves_de(texto))
+                    fuente = None if fallo or nombre != 'cifras' else _fuente_de(texto, claves)
+                    if fuente:
+                        yield _evento('fuente', **fuente)
                     mapa = None if fallo else _mapa_de(texto)
                     if mapa:
                         hubo_mapa = True

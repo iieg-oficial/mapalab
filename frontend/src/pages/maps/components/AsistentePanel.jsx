@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Icon from '@components/Icon';
 import Loading from '@components/Loading';
+import { lineaFuente } from '@pages/maps/hooks/useAsistente';
 
 const COPIADO_MS = 2000;
 const PILL = 'rounded-full px-4 py-1.5 text-[12px]/[16px] font-garet font-medium text-[#703088] bg-[#F9FBFF] hover:bg-[#703088]/10 transition-colors cursor-pointer';
@@ -19,7 +20,7 @@ const EstadoPaso = ({ estado }) => {
     return <Icon name="done" className="size-3.5 text-[#703088]" />;
 };
 
-const AsistentePanel = ({ pasos, texto, url, error, activo, aplicado, onDeshacer }) => {
+const AsistentePanel = ({ pasos, texto, url, fuentes = [], error, activo, aplicado, onDeshacer }) => {
     const [copiado, setCopiado] = useState(false);
     const timerRef = useRef(null);
 
@@ -51,6 +52,11 @@ const AsistentePanel = ({ pasos, texto, url, error, activo, aplicado, onDeshacer
                 </ul>
             )}
             {texto && <p className="whitespace-pre-wrap">{texto}</p>}
+            {fuentes.length > 0 && (
+                <ul className="flex flex-col gap-0.5 text-[11px]/[16px] text-[#191919]/60">
+                    {fuentes.map((f, i) => <li key={`${f.id}-${i}`}>{lineaFuente(f)}</li>)}
+                </ul>
+            )}
             {error && <p className="text-red-600">{error}</p>}
             {!activo && !texto && !error && pasos.length === 0 && <p className="text-[#191919]/60">Sin respuesta</p>}
             {(url || aplicado) && (

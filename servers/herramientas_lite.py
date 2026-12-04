@@ -53,10 +53,11 @@ def cifras(
     year: Optional[str] = Field(default=None, max_length=4, description='Año, ej. 2024'),
     agrupar: Optional[str] = Field(default=None, max_length=64, description='Campo para repartir por clase'),
 ) -> dict:
-    """Cuenta los elementos de una capa; con agrupar, el reparto por clase."""
+    """Cuenta los elementos de una capa; con agrupar, el reparto por clase. Di de qué capa sale la cifra."""
     with como_error_de_tool():
         datos = _layer_stats(layer=capa, field=None, group_by=agrupar, municipio=municipio, municipios=None, year=year, month=None, top=MAX_CLASES)
-    return _solo(datos, 'conteo', 'agrupado_por', 'clases', 'otras')
+    capa_resuelta = datos.get('layer') or {}
+    return {'capa': capa_resuelta.get('label') or capa, 'id': capa_resuelta.get('id') or capa, 'filtros': datos.get('filtros') or {}, **_solo(datos, 'conteo', 'agrupado_por', 'clases', 'otras')}
 
 
 @mcp_lite.tool(annotations=ESCRITURA, timeout=TIMEOUT_TOOL_S)
