@@ -6,6 +6,13 @@ está en [`changelog/v1.md`](changelog/v1.md).
 El formato esta basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto se adhiere a [Versionado Semantico](https://semver.org/lang/es/).
 
+## [2.12.15] - 2026-12-04
+
+### Corregido
+
+- La telemetría del buscador registra también las búsquedas sin resultados: `layer_search` lleva
+  `results` con el número de capas encontradas, para medir qué busca la gente y no encuentra.
+
 ## [2.12.14] - 2026-12-03
 
 ### Cambiado
