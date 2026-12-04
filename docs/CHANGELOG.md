@@ -6,6 +6,14 @@ está en [`changelog/v1.md`](changelog/v1.md).
 El formato esta basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto se adhiere a [Versionado Semantico](https://semver.org/lang/es/).
 
+## [2.12.16] - 2026-12-04
+
+### Corregido
+
+- CI corre en todos los PR, también en los que no cambian archivos (bajadas de `production` a
+  `staging` y `develop` con solo commits de merge): sin `paths-ignore`, `alcance` decide y
+  `test / test` reporta aunque se salte, y el PR ya no queda bloqueado.
+
 ## [2.12.15] - 2026-12-04
 
 ### Corregido
