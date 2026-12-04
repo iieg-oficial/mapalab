@@ -34,7 +34,7 @@ export const useLayerSearch = (query) => {
                 if (cancelled) return;
                 const matches = results.layerMatches;
                 setLayerIds(matches.map((m) => m.layerId));
-                if (matches.length > 0) trackLayerSearch(query);
+                trackLayerSearch(query, matches.length);
             })
             .catch(() => {
                 if (!cancelled) setLayerIds([]);
