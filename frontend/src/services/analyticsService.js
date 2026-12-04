@@ -23,8 +23,8 @@ export const trackFeatureClick = (layerId) =>
 export const trackMapZoomLevel = (zoomLevel) =>
     withMapInteraction('map_zoom_level', { zoom_level: Math.round(zoomLevel) });
 
-export const trackLayerSearch = (query) =>
-    withMapInteraction('layer_search', { query });
+export const trackLayerSearch = (query, results) =>
+    withMapInteraction('layer_search', { query, results });
 
 export const trackLayerDetailOpen = (layerId) =>
     withMapInteraction('layer_detail_open', { layer_id: layerId });
