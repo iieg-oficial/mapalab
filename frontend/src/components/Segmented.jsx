@@ -9,6 +9,8 @@ const VARIANTES = {
         inactivo: 'text-[#9AA7B8] hover:text-[#70308A]',
         apagado: '',
         disparador: '',
+        conAccion: 'pr-6',
+        disparadorAccion: '',
     },
     gris: {
         contenedor: 'inline-flex items-center gap-0.5 rounded-full bg-[#E3E7ED] p-0.5 shrink-0',
@@ -17,14 +19,18 @@ const VARIANTES = {
         inactivo: 'text-[#7D8896] hover:text-[#70308A]',
         apagado: '',
         disparador: '',
+        conAccion: 'pr-6',
+        disparadorAccion: '',
     },
     panel: {
         contenedor: 'flex w-full gap-1 p-1 bg-[#EAEFFA] rounded-lg',
-        boton: () => 'flex-1 w-full py-1.5 rounded-md text-[12px]/[16px]',
+        boton: () => 'flex-1 w-full px-3 py-2 rounded-md text-[12px]/[16px]',
         activo: 'bg-white text-purple shadow-sm',
         inactivo: 'text-[#6E7477] hover:text-purple',
         apagado: 'text-[#B5BAC2]',
         disparador: 'flex-1 min-w-0',
+        conAccion: 'pr-9',
+        disparadorAccion: 'flex-[1.35] min-w-0',
     },
 };
 
@@ -63,7 +69,7 @@ const Segmented = ({ options, value, onChange, disabled = false, compact = false
                             ${estilo.boton(compact, Boolean(option.icon))} font-garet font-bold
                             inline-flex items-center justify-center
                             transition-colors duration-200 ease-in-out select-none
-                            ${option.accion ? 'pr-6' : ''}
+                            ${option.accion ? estilo.conAccion : ''}
                             ${isSelected ? estilo.activo : (option.disabled && estilo.apagado ? estilo.apagado : estilo.inactivo)}
                             ${apagado ? 'cursor-not-allowed' : 'cursor-pointer'}
                         `}
@@ -79,16 +85,16 @@ const Segmented = ({ options, value, onChange, disabled = false, compact = false
                     : button;
                 if (!option.accion) return conTooltip;
                 return (
-                    <span key={option.value} className={`relative flex ${estilo.disparador}`}>
+                    <span key={option.value} className={`relative flex ${estilo.disparadorAccion}`}>
                         {conTooltip}
-                        <Tooltip content={option.accion.etiqueta} placement="top" delay={300} triggerClassName="absolute right-1 top-1/2 -translate-y-1/2">
+                        <Tooltip content={option.accion.etiqueta} placement="top" delay={300} triggerClassName="absolute right-2 top-1/2 -translate-y-1/2">
                             <button
                                 type="button"
                                 onClick={(e) => { e.stopPropagation(); option.accion.onClick(); }}
                                 aria-label={option.accion.etiqueta}
-                                className="size-5 flex items-center justify-center rounded-full hover:bg-white transition cursor-pointer"
+                                className="size-5 flex items-center justify-center rounded-full text-purple hover:bg-purple hover:text-white transition cursor-pointer"
                             >
-                                <Icon name={option.accion.icon} state="hover" className="size-3.5" />
+                                <Icon name={option.accion.icon} className="size-3.5" />
                             </button>
                         </Tooltip>
                     </span>

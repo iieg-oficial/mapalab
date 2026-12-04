@@ -1,52 +1,14 @@
+import { buildAutoTerms } from './searchTerms';
+import { buildIndex, parseQuery, scoreIndex } from './searchScoring';
 
-const processLayerTree = (layer, tema, temaLabel, subtema, subtemaLabel) => {
-    const result = {};
-
-    if (!layer || !layer.id || layer.hiddenInMenu) return result;
-
-    const hasChildren = Array.isArray(layer.children) && layer.children.length > 0;
-
-    if (hasChildren) {
-        layer.children.forEach(child => {
-            if (!child || !child.id || child.hiddenInMenu) return;
-
-            const childHasChildren = Array.isArray(child.children) && child.children.length > 0;
-
-            if (childHasChildren) {
-                Object.assign(
-                    result,
-                    processLayerTree(child, tema, temaLabel, child.id, child.label)
-                );
-            } else if (child.wmsConfig) {
-                const searchMeta = child.searchMeta || {};
-                const label = child.label || child.id || '';
-                if (!label) return;
-
-                const labelWords = label.toLowerCase().split(/\s+/);
-
-                result[child.id] = {
-                    tema: tema || '',
-                    temaLabel: temaLabel || '',
-                    subtema: subtema || '',
-                    subtemaLabel: subtemaLabel || '',
-                    label,
-                    searchableFields: searchMeta.searchableFields || [],
-                    hasMunicipio: searchMeta.hasMunicipio || false,
-                    hasDireccion: searchMeta.hasDireccion || false,
-                    municipioField: searchMeta.municipioField || 'municipio',
-                    direccionField: searchMeta.direccionField || 'direccion',
-                    tags: [...(searchMeta.tags || []), ...labelWords]
-                };
-            }
-        });
-    } else if (!hasChildren && layer.wmsConfig) {
-        const searchMeta = layer.searchMeta || {};
-        const label = layer.label || layer.id || '';
-        if (!label) return result;
-
-        const labelWords = label.toLowerCase().split(/\s+/);
-
-        result[layer.id] = {
+const buildLeaf = (leaf, tema, temaLabel, subtema, subtemaLabel, pathLabels) => {
+    const searchMeta = leaf.searchMeta || {};
+    const label = leaf.label || leaf.id || '';
+    if (!label) return null;
+    const manualTags = searchMeta.tags || [];
+    const aliases = leaf.aliases || [];
+    return {
+        config: {
             tema: tema || '',
             temaLabel: temaLabel || '',
             subtema: subtema || tema || '',
@@ -57,10 +19,44 @@ const processLayerTree = (layer, tema, temaLabel, subtema, subtemaLabel) => {
             hasDireccion: searchMeta.hasDireccion || false,
             municipioField: searchMeta.municipioField || 'municipio',
             direccionField: searchMeta.direccionField || 'direccion',
-            tags: [...(searchMeta.tags || []), ...labelWords]
-        };
+            tags: Array.from(new Set([...manualTags, ...buildAutoTerms(leaf, pathLabels)]))
+        },
+        index: buildIndex({ label, tags: manualTags, aliases, pathLabels })
+    };
+};
+
+let SEARCH_INDEX = {};
+
+const processLayerTree = (layer, tema, temaLabel, subtema, subtemaLabel, pathLabels = [temaLabel], indexOut = {}) => {
+    const result = {};
+    if (!layer || !layer.id || layer.hiddenInMenu) return result;
+    const hasChildren = Array.isArray(layer.children) && layer.children.length > 0;
+
+    if (!hasChildren) {
+        if (!layer.wmsConfig) return result;
+        const built = buildLeaf(layer, tema, temaLabel, subtema, subtemaLabel, pathLabels.filter(Boolean));
+        if (built) {
+            result[layer.id] = built.config;
+            indexOut[layer.id] = built.index;
+        }
+        return result;
     }
 
+    layer.children.forEach(child => {
+        if (!child || !child.id || child.hiddenInMenu) return;
+        const childHasChildren = Array.isArray(child.children) && child.children.length > 0;
+        if (childHasChildren) {
+            Object.assign(result, processLayerTree(
+                child, tema, temaLabel, child.id, child.label, [...pathLabels, child.label], indexOut
+            ));
+        } else if (child.wmsConfig) {
+            const built = buildLeaf(child, tema, temaLabel, subtema, subtemaLabel, pathLabels.filter(Boolean));
+            if (built) {
+                result[child.id] = built.config;
+                indexOut[child.id] = built.index;
+            }
+        }
+    });
     return result;
 };
 
@@ -68,12 +64,16 @@ let SEARCH_CONFIG = {};
 
 export const rebuildSearchConfig = (tree) => {
     const config = {};
+    const index = {};
     if (Array.isArray(tree)) {
         tree.forEach(temaLayer => {
-            Object.assign(config, processLayerTree(temaLayer, temaLayer.id, temaLayer.label));
+            Object.assign(config, processLayerTree(
+                temaLayer, temaLayer.id, temaLayer.label, undefined, undefined, [temaLayer.label], index
+            ));
         });
     }
     SEARCH_CONFIG = config;
+    SEARCH_INDEX = index;
     return config;
 };
 
@@ -128,179 +128,38 @@ export const isLayerSearchable = (layerId) => {
     return layerId in SEARCH_CONFIG;
 };
 
-const normalizePlurals = (text) => {
-    const pluralRules = {
-        'hospitales': 'hospital',
-        'escuelas': 'escuela',
-        'clinicas': 'clinica',
-        'centros': 'centro',
-        'institutos': 'instituto',
-        'universidades': 'universidad',
-        'preparatorias': 'preparatoria',
-        'prepas': 'preparatoria',
-        'primarias': 'primaria',
-        'secundarias': 'secundaria',
-        'kinders': 'kinder',
-        'delitos': 'delito',
-        'robos': 'robo',
-        'bancos': 'banco',
-        'negocios': 'negocio',
-        'vehiculos': 'vehiculo',
-        'casas': 'casa',
-        'comercios': 'comercio',
-        'mercados': 'mercado',
-        'plazas': 'plaza',
-        'parques': 'parque',
-        'instalaciones': 'instalacion',
-        'espacios': 'espacio',
-        'municipios': 'municipio',
-        'cultivos': 'cultivo',
-        'presas': 'presa',
-        'acuiferos': 'acuifero',
-        'cuerpos': 'cuerpo',
-        'publicos': 'publico',
-        'privados': 'privado',
-        'comunitarios': 'comunitario',
-        'colectivos': 'colectivo',
-    };
-
-    return pluralRules[text] || text;
-};
-
-const normalizeText = (text) => {
-    if (!text) return '';
-
-    let normalized = text.toLowerCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .trim();
-
-    const words = normalized.split(/\s+/);
-    const normalizedWords = words.map(word => normalizePlurals(word));
-
-    return normalizedWords.join(' ');
-};
-
-const similarity = (a, b) => {
-    if (a.length === 0) return b.length === 0 ? 1 : 0;
-    if (b.length === 0) return 0;
-
-    const matrix = Array(b.length + 1).fill(null).map(() => Array(a.length + 1).fill(null));
-    for (let i = 0; i <= a.length; i++) matrix[0][i] = i;
-    for (let j = 0; j <= b.length; j++) matrix[j][0] = j;
-
-    for (let j = 1; j <= b.length; j++) {
-        for (let i = 1; i <= a.length; i++) {
-            const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-            matrix[j][i] = Math.min(
-                matrix[j][i - 1] + 1,
-                matrix[j - 1][i] + 1,
-                matrix[j - 1][i - 1] + cost
-            );
-        }
-    }
-
-    const distance = matrix[b.length][a.length];
-    const maxLen = Math.max(a.length, b.length);
-    return 1 - distance / maxLen;
-};
-
-const calculateWordScore = (word, keyword, minLength = 2) => {
-    let score = 0;
-    if (word === keyword) score += 20;
-    else if (word.startsWith(keyword) && keyword.length > minLength) score += 10;
-    else if (word.includes(keyword) && keyword.length > minLength) score += 5;
-    else if (keyword.length > 3 && similarity(word, keyword) > 0.75) score += 8;
-    return score;
-};
-
-const calculateLabelScore = (label, keyword) => {
-    let score = 0;
-    if (label === keyword) score += 30;
-    else if (label.startsWith(keyword)) score += 15;
-    else if (label.includes(keyword)) score += 10;
-
-    const words = label.split(/\s+/);
-    words.forEach(word => score += calculateWordScore(word, keyword));
-
-    return score;
-};
-
-const calculateTagScore = (tags, keyword) => {
-    let score = 0;
-    tags.forEach(tag => {
-        if (tag === keyword) score += 25;
-        else if (tag.startsWith(keyword) && keyword.length > 2) score += 15;
-        else if (tag.includes(keyword) && keyword.length > 2) score += 10;
-        else if (keyword.includes(tag) && tag.length > 2) score += 8;
-        else if (keyword.length > 3 && similarity(tag, keyword) > 0.8) score += 12;
-    });
-    return score;
-};
-
-const scoreLayerMatch = (config, keyword) => {
-    const label = normalizeText(config.label);
-    const tags = (config.tags || []).map(t => normalizeText(t)).filter(t => t.length > 0);
-
-    return calculateLabelScore(label, keyword) + calculateTagScore(tags, keyword);
-};
-
-export const findBestMatch = (keyword) => {
-    if (!keyword || keyword.trim() === '') return null;
-
-    const normalized = normalizeText(keyword);
+const rankLayers = (keyword, minScore) => {
+    const query = parseQuery(keyword);
+    if (!query.words.length) return [];
     const matches = [];
-
     Object.entries(SEARCH_CONFIG).forEach(([layerId, config]) => {
-        if (!config || !config.label) return;
-
-        const score = scoreLayerMatch(config, normalized);
-
-        if (score > 0) {
+        const index = SEARCH_INDEX[layerId];
+        if (!config || !config.label || !index) return;
+        const { covered, score, matchedWord } = scoreIndex(index, query);
+        if (covered > 0 && score >= minScore) {
             matches.push({
                 layerId,
                 tema: config.tema,
                 subtema: config.subtema,
-                score
+                label: config.label,
+                score,
+                covered,
+                matchedWord
             });
         }
     });
+    return matches.sort((a, b) => b.covered - a.covered || b.score - a.score);
+};
 
-    matches.sort((a, b) => b.score - a.score);
-    return matches.length > 0 ? matches[0] : null;
+export const findBestMatch = (keyword) => {
+    if (!keyword || keyword.trim() === '') return null;
+    const [best] = rankLayers(keyword, 1);
+    return best
+        ? { layerId: best.layerId, tema: best.tema, subtema: best.subtema, score: best.score }
+        : null;
 };
 
 export const findAllMatches = (keyword, minScore = 10) => {
     if (!keyword || keyword.trim() === '') return [];
-
-    const normalized = normalizeText(keyword);
-    const keywordWords = normalized.split(/\s+/).filter(w => w.length > 0);
-    const matchMap = new Map();
-
-    keywordWords.forEach(word => {
-        Object.entries(SEARCH_CONFIG).forEach(([layerId, config]) => {
-            if (!config || !config.label) return;
-
-            const score = scoreLayerMatch(config, word);
-
-            if (score >= minScore) {
-                const existing = matchMap.get(layerId);
-                if (!existing || existing.score < score) {
-                    matchMap.set(layerId, {
-                        layerId,
-                        tema: config.tema,
-                        subtema: config.subtema,
-                        label: config.label,
-                        score,
-                        matchedWord: word
-                    });
-                }
-            }
-        });
-    });
-
-    const matches = Array.from(matchMap.values());
-    matches.sort((a, b) => b.score - a.score);
-
-    return matches;
+    return rankLayers(keyword, minScore);
 };

@@ -71,9 +71,14 @@ describe('analyticsService', () => {
     });
 
     describe('trackLayerSearch', () => {
-        it('pushea layer_search con query', () => {
-            trackLayerSearch('hospitales');
-            expect(getEvents()).toContainEqual({ event: 'layer_search', query: 'hospitales' });
+        it('pushea layer_search con query y resultados', () => {
+            trackLayerSearch('hospitales', 3);
+            expect(getEvents()).toContainEqual({ event: 'layer_search', query: 'hospitales', results: 3 });
+        });
+
+        it('registra también las búsquedas vacías', () => {
+            trackLayerSearch('xyz', 0);
+            expect(getEvents()).toContainEqual({ event: 'layer_search', query: 'xyz', results: 0 });
         });
     });
 
