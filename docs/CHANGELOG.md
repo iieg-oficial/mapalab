@@ -6,6 +6,15 @@ está en [`changelog/v1.md`](changelog/v1.md).
 El formato esta basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto se adhiere a [Versionado Semantico](https://semver.org/lang/es/).
 
+## [2.13.0] - 2026-12-04
+
+### Agregado
+
+- MCP lite en `/mapalab/mcp-lite` para modelos chicos self-host: cinco tools (`buscar_capas`,
+  `municipio`, `cifras`, `crear_mapa`, `comparar`) con descripciones de una frase y respuestas
+  recortadas, ~2.2 k caracteres contra ~19 k del MCP completo. Usa las mismas funciones que
+  `/mapalab/mcp`, que no cambia.
+
 ## [2.12.16] - 2026-12-04
 
 ### Corregido
