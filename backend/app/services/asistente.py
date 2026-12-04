@@ -5,6 +5,7 @@ from typing import Any, AsyncIterator, Optional
 import httpx
 
 from app.config import settings
+from app.services import asistente_guardia as guardia
 
 MAX_PASOS = 5
 TIMEOUT_OLLAMA_S = 120.0
@@ -26,7 +27,6 @@ ETIQUETAS = {
 }
 
 _SHARE_ID = re.compile(r'[?&]s=([A-Za-z0-9_-]+)')
-_URL = re.compile(r'\s*(?:aqu[ií]\s*:?\s*)?https?://\S+', re.IGNORECASE)
 _herramientas: Optional[list[dict]] = None
 
 
@@ -102,15 +102,22 @@ def _mapa_de(texto: str) -> Optional[dict]:
 
 async def responder(pregunta: str) -> AsyncIterator[str]:
     mensajes: list[dict] = [{'role': 'user', 'content': f'{INSTRUCCIONES}\n\n{pregunta}'}]
+    evidencia, hubo_mapa, reintentado = [pregunta], False, False
     async with httpx.AsyncClient() as cliente:
         try:
             tools = await _tools_ollama(cliente)
-            for _ in range(MAX_PASOS):
+            for _ in range(MAX_PASOS + 1):
                 mensaje = await _chat(cliente, mensajes, tools)
                 mensajes.append(mensaje)
                 llamadas = mensaje.get('tool_calls') or []
                 if not llamadas:
-                    yield _evento('texto', contenido=_URL.sub('', mensaje.get('content') or '').strip())
+                    texto = guardia.limpiar(mensaje.get('content') or '')
+                    falla = guardia.problema(texto, '\n'.join(evidencia), hubo_mapa)
+                    if falla and not reintentado:
+                        reintentado = True
+                        mensajes.append({'role': 'user', 'content': guardia.RECORDATORIOS[falla]})
+                        continue
+                    yield _evento('texto', contenido=guardia.RESPALDOS[falla] if falla else texto)
                     yield _evento('fin')
                     return
                 for llamada in llamadas:
@@ -121,7 +128,9 @@ async def responder(pregunta: str) -> AsyncIterator[str]:
                     yield _evento('paso', tool=nombre, etiqueta=ETIQUETAS.get(nombre, nombre), estado='error' if fallo else 'fin')
                     mapa = None if fallo else _mapa_de(texto)
                     if mapa:
+                        hubo_mapa = True
                         yield _evento('mapa', **mapa)
+                    evidencia.append(texto)
                     mensajes.append({'role': 'tool', 'tool_name': nombre, 'content': texto})
             yield _evento('texto', contenido='No alcancé a terminar. Prueba con una pregunta más concreta.')
             yield _evento('fin')
