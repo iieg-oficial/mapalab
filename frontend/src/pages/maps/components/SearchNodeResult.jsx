@@ -1,27 +1,18 @@
-import { useId, useState } from 'react';
 import Icon from '@components/Icon';
 import SearchLayerRow from './SearchLayerRow';
 
 const SearchNodeResult = ({ node, layerIndex, activeLayerIds, onToggleLayer }) => {
-    const [open, setOpen] = useState(false);
-    const panelId = useId();
     const total = node.layers.length;
 
     return (
-        <div>
-            <button
-                type="button"
-                aria-expanded={open}
-                aria-controls={panelId}
-                onClick={() => setOpen(!open)}
-                className="w-full flex items-start gap-3 px-2 py-1.5 rounded-[8px] transition-colors group cursor-pointer hover:bg-[#FF8300]/10"
-            >
+        <details className="group/nodo">
+            <summary className="list-none [&::-webkit-details-marker]:hidden w-full flex items-start gap-3 px-2 py-1.5 rounded-[8px] transition-colors group/fila cursor-pointer hover:bg-[#FF8300]/10">
                 <Icon
                     name="chevron"
-                    className={`w-3 h-3 shrink-0 mt-1 text-[#465055] transition-transform ${open ? '' : '-rotate-90'}`}
+                    className="w-3 h-3 shrink-0 mt-1 text-[#465055] -rotate-90 group-open/nodo:rotate-0 motion-safe:transition-transform"
                 />
                 <span className="flex-1 min-w-0 text-left">
-                    <span className="block text-[13px]/[19px] font-garet font-normal tracking-normal text-[#454545] group-hover:text-[#5C2472]">
+                    <span className="block text-[13px]/[19px] font-garet font-normal tracking-normal text-[#454545] group-hover/fila:text-[#5C2472]">
                         {node.label}
                     </span>
                     {node.path.length > 0 && (
@@ -33,8 +24,8 @@ const SearchNodeResult = ({ node, layerIndex, activeLayerIds, onToggleLayer }) =
                 <span className="shrink-0 text-[11px]/[19px] font-garet font-normal tabular-nums text-[#6E7477]">
                     {total} {total === 1 ? 'capa' : 'capas'}
                 </span>
-            </button>
-            <div id={panelId} hidden={!open} className="pl-5 space-y-0.5">
+            </summary>
+            <div className="pl-5 space-y-0.5">
                 {node.layers.map((layer) => (
                     <SearchLayerRow
                         key={layer.id}
@@ -45,7 +36,7 @@ const SearchNodeResult = ({ node, layerIndex, activeLayerIds, onToggleLayer }) =
                     />
                 ))}
             </div>
-        </div>
+        </details>
     );
 };
 
