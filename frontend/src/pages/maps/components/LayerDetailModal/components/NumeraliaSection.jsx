@@ -1,5 +1,6 @@
 import StatCard from './StatCard';
 import DetachStatsButton from './DetachStatsButton';
+import PieNumeralia from './PieNumeralia';
 
 const AmbitoTitle = ({ ambito }) => {
     const geografico = ambito?.geografico || 'Jalisco';
@@ -28,11 +29,7 @@ const NumeraliaSection = ({ numeralia, pie, ambito, onDetach }) => {
                     <StatCard key={index} label={stat.nombre} value={stat.valor} simbolo={stat.simbolo} receta={stat.receta} />
                 ))}
             </div>
-            {pie && (
-                <p className="text-[10px]/[11px] font-garet font-medium text-[#465055] tracking-normal mt-6">
-                    {pie}
-                </p>
-            )}
+            <PieNumeralia texto={pie} />
         </div>
     );
 };

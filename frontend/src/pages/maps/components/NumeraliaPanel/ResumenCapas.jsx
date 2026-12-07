@@ -1,5 +1,6 @@
 import { formatNumber } from '@pages/maps/helpers/formatNumber';
 import { Encabezado } from './ResumenLados';
+import PieNumeralia from '../LayerDetailModal/components/PieNumeralia';
 
 const Columna = ({ lado, layerId, metadata }) => {
     const slots = (metadata?.numeralia || []).filter(s => s.nombre && s.valor);
@@ -19,6 +20,7 @@ const Columna = ({ lado, layerId, metadata }) => {
                     </div>
                 ))}
             </dl>
+            <PieNumeralia texto={metadata?.nombre_pie_numeralia} compacto />
         </div>
     );
 };
