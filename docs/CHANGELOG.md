@@ -6,6 +6,13 @@ está en [`changelog/v1.md`](changelog/v1.md).
 El formato esta basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto se adhiere a [Versionado Semantico](https://semver.org/lang/es/).
 
+## [2.12.17] - 2026-12-07
+
+### Cambiado
+
+- Con un municipio, región o la ZMG seleccionados, el botón de la vista por municipio se pinta en
+  naranja: relleno `#FFF2E5`, contorno y texto `#FF8300`.
+
 ## [2.12.16] - 2026-12-07
 
 ### Agregado
