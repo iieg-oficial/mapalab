@@ -4,7 +4,7 @@ import { fetchShare } from '@services/shareService';
 import { useShareDeserializer } from '@pages/maps/hooks/useShareDeserializer';
 import { useShareSerializer } from '@pages/maps/hooks/useShareSerializer';
 
-const ESTADO_INICIAL = { pasos: [], texto: '', url: '', fuentes: [], error: '', activo: false, aplicado: false };
+const INTERCAMBIO_INICIAL = { pasos: [], texto: '', url: '', fuentes: [], error: '', activo: true, aplicado: false };
 
 const FORMATO = new Intl.NumberFormat('es-MX');
 
@@ -22,9 +22,10 @@ const actualizarPaso = (pasos, evento) => {
 };
 
 export const useAsistente = () => {
-    const [estado, setEstado] = useState(ESTADO_INICIAL);
+    const [intercambios, setIntercambios] = useState([]);
     const abortRef = useRef(null);
-    const previoRef = useRef(null);
+    const previosRef = useRef(new Map());
+    const contadorRef = useRef(0);
     const deserialize = useShareDeserializer();
     const serialize = useShareSerializer();
 
@@ -33,40 +34,46 @@ export const useAsistente = () => {
         abortRef.current = null;
     }, []);
 
-    const salir = useCallback(() => {
+    const limpiar = useCallback(() => {
         cancelar();
-        previoRef.current = null;
-        setEstado(ESTADO_INICIAL);
+        previosRef.current.clear();
+        setIntercambios([]);
     }, [cancelar]);
 
     useEffect(() => cancelar, [cancelar]);
 
-    const aplicarMapa = useCallback(async (id) => {
-        const envelope = await fetchShare(id);
+    const actualizar = useCallback((id, cambio) => {
+        setIntercambios(lista => lista.map(i => (i.id === id ? { ...i, ...cambio(i) } : i)));
+    }, []);
+
+    const aplicarMapa = useCallback(async (id, mapaId) => {
+        const envelope = await fetchShare(mapaId);
         if (!envelope) throw new Error('No se encontró el mapa');
-        if (!previoRef.current) previoRef.current = serialize('single');
+        previosRef.current.set(id, serialize('single'));
         if (!deserialize(envelope)) throw new Error('No se pudo aplicar el mapa');
-        setEstado(e => ({ ...e, aplicado: true }));
-    }, [deserialize, serialize]);
+        actualizar(id, () => ({ aplicado: true }));
+    }, [deserialize, serialize, actualizar]);
 
     const preguntar = useCallback(async (pregunta) => {
         cancelar();
         const controlador = new AbortController();
         abortRef.current = controlador;
-        setEstado({ ...ESTADO_INICIAL, activo: true });
+        contadorRef.current += 1;
+        const id = contadorRef.current;
+        setIntercambios(lista => [...lista.map(i => ({ ...i, activo: false })), { ...INTERCAMBIO_INICIAL, id, pregunta }]);
         const pendientes = [];
         const manejar = (evento) => {
             if (evento.tipo === 'paso') {
-                setEstado(e => ({ ...e, pasos: actualizarPaso(e.pasos, evento) }));
+                actualizar(id, i => ({ pasos: actualizarPaso(i.pasos, evento) }));
             } else if (evento.tipo === 'mapa') {
-                setEstado(e => ({ ...e, url: evento.url }));
-                pendientes.push(aplicarMapa(evento.id));
+                actualizar(id, () => ({ url: evento.url }));
+                pendientes.push(aplicarMapa(id, evento.id));
             } else if (evento.tipo === 'fuente') {
-                setEstado(e => ({ ...e, fuentes: [...e.fuentes, evento] }));
+                actualizar(id, i => ({ fuentes: [...i.fuentes, evento] }));
             } else if (evento.tipo === 'texto') {
-                setEstado(e => ({ ...e, texto: e.texto + evento.contenido }));
+                actualizar(id, i => ({ texto: i.texto + evento.contenido }));
             } else if (evento.tipo === 'error') {
-                setEstado(e => ({ ...e, error: evento.mensaje }));
+                actualizar(id, () => ({ error: evento.mensaje }));
             }
         };
         try {
@@ -74,17 +81,20 @@ export const useAsistente = () => {
             await Promise.all(pendientes);
         } catch (err) {
             if (controlador.signal.aborted) return;
-            setEstado(e => ({ ...e, error: err.message }));
+            actualizar(id, () => ({ error: err.message }));
         }
-        if (!controlador.signal.aborted) setEstado(e => ({ ...e, activo: false }));
-    }, [cancelar, aplicarMapa]);
+        if (!controlador.signal.aborted) actualizar(id, () => ({ activo: false }));
+    }, [cancelar, aplicarMapa, actualizar]);
 
-    const deshacer = useCallback(() => {
-        if (!previoRef.current) return;
-        deserialize(previoRef.current);
-        previoRef.current = null;
-        setEstado(e => ({ ...e, aplicado: false }));
-    }, [deserialize]);
+    const deshacer = useCallback((id) => {
+        const previo = previosRef.current.get(id);
+        if (!previo) return;
+        deserialize(previo);
+        previosRef.current.delete(id);
+        actualizar(id, () => ({ aplicado: false }));
+    }, [deserialize, actualizar]);
 
-    return { ...estado, preguntar, salir, deshacer };
+    const ocupado = intercambios.some(i => i.activo);
+
+    return { intercambios, ocupado, preguntar, limpiar, deshacer };
 };
