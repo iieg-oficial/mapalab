@@ -11,8 +11,9 @@ VACIAS = frozenset({
 })
 SINONIMOS = {
     'hospital': ('salud',), 'clinica': ('salud',), 'colegio': ('escuela',),
-    'crimen': ('delito',), 'delincuencia': ('delito',),
+    'crimen': ('delito',), 'delincuencia': ('delito',), 'centro': ('establecimiento',),
 }
+GENERICAS = frozenset({'centro'})
 PESO_ETIQUETA, PESO_CLAVE, PESO_TAG, PESO_RUTA = 4, 3, 3, 1
 MAX_SUFIJO = 3
 _SEPARADOR = re.compile(r'[^a-z0-9]+')
@@ -64,9 +65,13 @@ def _coincide(palabra: str, del_campo: set[str]) -> bool:
     return any(p.startswith(f) and len(p) - len(f) <= MAX_SUFIJO for f in formas for p in del_campo)
 
 
+def _tope(termino: str, peso: int) -> int:
+    return min(peso, PESO_RUTA) if variantes(termino) & GENERICAS else peso
+
+
 def _puntaje(terminos: list[str], frase: str, entrada: dict) -> tuple[int, int]:
     campos = _campos(entrada)
-    pesos = [max((peso for peso, del_campo in campos if _coincide(t, del_campo)), default=0) for t in terminos]
+    pesos = [_tope(t, max((peso for peso, del_campo in campos if _coincide(t, del_campo)), default=0)) for t in terminos]
     node = entrada['node']
     exacta = frase in {normalizar(node.get('label') or ''), normalizar(node['id']), normalizar(node.get('slug') or '')}
     return sum(1 for p in pesos if p), sum(pesos) + (20 if exacta else 0)
