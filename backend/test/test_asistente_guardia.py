@@ -62,3 +62,21 @@ def test_enlace_a_almohadilla_es_relleno() -> None:
 def test_tabla_y_enlace_real_no_son_relleno() -> None:
     texto = '| Municipio | Primarias |\n|---|---|\n| Guadalajara | 587 |\nVer [Primaria](https://x.mx)'
     assert problema(texto, '587', False) is None
+
+
+def test_decir_que_el_mapa_muestra_algo_sin_mapa_es_problema() -> None:
+    texto = 'En Tonalá hay 19 centros de salud. El mapa muestra su ubicación en el municipio.'
+    assert problema(texto, '19', hubo_mapa=False) == 'mapa'
+
+
+def test_decir_que_en_el_mapa_se_ven_sin_mapa_es_problema() -> None:
+    assert problema('En el mapa puedes ver las escuelas de Zapopan.', '', hubo_mapa=False) == 'mapa'
+
+
+def test_ofrecer_un_mapa_no_es_problema() -> None:
+    assert problema('Si quieres verlos en el mapa, dime y te lo preparo.', '', hubo_mapa=False) is None
+    assert problema('¿Quieres que el mapa muestre los hospitales?', '', hubo_mapa=False) is None
+
+
+def test_el_mapa_muestra_con_mapa_creado_pasa() -> None:
+    assert problema('El mapa muestra las escuelas de Zapopan.', '', hubo_mapa=True) is None
