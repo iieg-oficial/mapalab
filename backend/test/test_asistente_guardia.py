@@ -1,4 +1,4 @@
-from app.services.asistente_guardia import RESPALDOS, limpiar, numeros, problema
+from app.services.asistente_guardia import RECORDATORIOS, RESPALDOS, limpiar, numeros, problema
 
 
 def test_una_cifra_que_no_salio_de_ninguna_tool_es_problema() -> None:
@@ -44,8 +44,21 @@ def test_limpiar_no_toca_un_texto_sin_url() -> None:
 
 
 def test_hay_respaldo_para_cada_problema() -> None:
-    assert set(RESPALDOS) == {'cifra', 'mapa'}
+    assert set(RESPALDOS) == set(RECORDATORIOS) == {'relleno', 'cifra', 'mapa'}
 
 
 def test_mandar_a_hacer_clic_sin_mapa_es_problema() -> None:
     assert problema('Para verlas en el mapa, haz clic para abrirlo.', '', hubo_mapa=False) == 'mapa'
+
+
+def test_marcador_entre_corchetes_es_relleno() -> None:
+    assert problema('En Guadalajara hay [resultado] primarias.', 'primaria', False) == 'relleno'
+
+
+def test_enlace_a_almohadilla_es_relleno() -> None:
+    assert problema('Guadalajara: [cifras](#)', 'Guadalajara', False) == 'relleno'
+
+
+def test_tabla_y_enlace_real_no_son_relleno() -> None:
+    texto = '| Municipio | Primarias |\n|---|---|\n| Guadalajara | 587 |\nVer [Primaria](https://x.mx)'
+    assert problema(texto, '587', False) is None

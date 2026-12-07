@@ -7,13 +7,16 @@ from pydantic import Field
 
 from servers.estadisticas import layer_stats as _layer_stats
 from servers.herramientas_lectura import buscar_capas_en_arbol
+from app.services.layer_tree_service import get_cached_state
 from servers.municipios import resolve_municipios
-from servers.resolve import MAX_REFERENCIA
+from servers.resolve import MAX_REFERENCIA, es_capa, normalizar
 from servers.servidor import ESCRITURA, LECTURA, TIMEOUT_TOOL_S, como_error_de_tool
 from servers.shares import create_map as _create_map, create_swipe as _create_swipe
 
 MAX_CAPAS = 8
 MAX_CLASES = 5
+MAX_SUBTEMAS = 8
+MAX_CAPAS_TEMA = 12
 
 mcp_lite = FastMCP(
     name='mapalab-lite',
@@ -24,6 +27,49 @@ mcp_lite = FastMCP(
 
 def _solo(datos: dict, *llaves: str) -> dict:
     return {k: datos[k] for k in llaves if datos.get(k) is not None}
+
+
+def _contar_capas(nodo: dict) -> int:
+    return int(es_capa(nodo)) + sum(_contar_capas(h) for h in nodo.get('children') or [])
+
+
+def _buscar_tema(nodos: list[dict], buscado: str) -> Optional[dict]:
+    for nodo in nodos:
+        if es_capa(nodo):
+            continue
+        if buscado in {normalizar(nodo.get('label') or ''), normalizar(nodo.get('id') or '')}:
+            return nodo
+        hallado = _buscar_tema(nodo.get('children') or [], buscado)
+        if hallado:
+            return hallado
+    return None
+
+
+def temas_del_arbol(arbol: list[dict], tema: str = '') -> dict:
+    if not tema:
+        grupos = [g for g in arbol if not es_capa(g)]
+        return {'temas': [
+            {'tema': g.get('label', '').strip(), 'capas': _contar_capas(g), 'subtemas': [h.get('label', '').strip() for h in g.get('children') or [] if not es_capa(h)][:MAX_SUBTEMAS]}
+            for g in grupos if _contar_capas(g)
+        ]}
+    nodo = _buscar_tema(arbol, normalizar(tema))
+    if nodo is None:
+        raise ValueError(f"No hay un tema '{tema[:80]}'. Llama temas sin argumento para ver los temas.")
+    hijos = nodo.get('children') or []
+    return {
+        'tema': nodo.get('label', '').strip(),
+        'subtemas': [{'subtema': h.get('label', '').strip(), 'capas': _contar_capas(h)} for h in hijos if not es_capa(h) and _contar_capas(h)][:MAX_SUBTEMAS],
+        'capas': [{'id': h['id'], 'nombre': h.get('label')} for h in hijos if es_capa(h)][:MAX_CAPAS_TEMA],
+    }
+
+
+@mcp_lite.tool(annotations=LECTURA, timeout=TIMEOUT_TOOL_S)
+def temas(
+    tema: Optional[str] = Field(default=None, max_length=80, description='Tema o subtema a abrir. Vacío para ver todos'),
+) -> dict:
+    """Temas del visor con cuántas capas tiene cada uno. Úsala si preguntan qué capas o temas hay."""
+    with como_error_de_tool():
+        return temas_del_arbol(get_cached_state()['tree'], (tema or '').strip())
 
 
 @mcp_lite.tool(annotations=LECTURA, timeout=TIMEOUT_TOOL_S)
