@@ -19,6 +19,7 @@ from app.utils.logger import Logger
 
 import servers.herramientas_lectura
 import servers.herramientas_mapas
+from servers.herramientas_lite import mcp_lite
 from servers.borde import BordeMiddleware
 from servers.servidor import mcp
 from servers.telemetry import (
@@ -59,7 +60,7 @@ _admin_app = FastAPI(title='MapaLab MCP Server')
 
 @_admin_app.get('/')
 def root() -> dict[str, str]:
-    return {'service': 'MapaLab MCP Server', 'mcp': '/mcp'}
+    return {'service': 'MapaLab MCP Server', 'mcp': '/mcp', 'mcp_lite': '/mcp-lite'}
 
 
 @_admin_app.get('/health')
@@ -68,11 +69,12 @@ def health() -> dict[str, str]:
 
 
 mcp_app = mcp.http_app(path='/mcp', stateless_http=True)
+mcp_lite_app = mcp_lite.http_app(path='/mcp-lite', stateless_http=True)
 
 app = FastAPI(
     title='MapaLab MCP Server',
-    routes=[*_admin_app.routes, *mcp_app.routes],
-    lifespan=combine_lifespans(lifespan, mcp_app.lifespan),
+    routes=[*_admin_app.routes, *mcp_app.routes, *mcp_lite_app.routes],
+    lifespan=combine_lifespans(lifespan, mcp_app.lifespan, mcp_lite_app.lifespan),
 )
 app.add_middleware(MCPTelemetryMiddleware, path_prefix='/mcp')
 app.add_middleware(BordeMiddleware, path_prefix='/mcp')
