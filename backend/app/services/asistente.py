@@ -184,7 +184,8 @@ async def responder(pregunta: str) -> AsyncIterator[str]:
                     if mapa:
                         hubo_mapa = True
                         yield _evento('mapa', **mapa)
-                    evidencia.append(texto)
+                    if nombre != 'buscar_capas':
+                        evidencia.append(texto)
                     mensajes.append({'role': 'tool', 'tool_name': nombre, 'content': texto})
             yield _evento('texto', contenido='No alcancé a terminar. Prueba con una pregunta más concreta.')
             yield _evento('fin')

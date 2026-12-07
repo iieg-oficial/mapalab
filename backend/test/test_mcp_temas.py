@@ -1,6 +1,6 @@
 import pytest
 
-from servers.herramientas_lite import temas_del_arbol
+from servers.herramientas_lite import nombres_claros, temas_del_arbol
 
 
 def capa(id_: str, label: str) -> dict:
@@ -43,3 +43,11 @@ def test_abre_un_subtema_anidado() -> None:
 def test_tema_inexistente_explica_que_hacer() -> None:
     with pytest.raises(ValueError, match='sin argumento'):
         temas_del_arbol(ARBOL, 'astronomia')
+
+
+def test_nombres_repetidos_llevan_su_grupo() -> None:
+    arbol = [{'id': 'salud', 'label': 'Salud', 'children': [
+        {'id': 'n1', 'label': 'Primer nivel', 'children': [capa('ss1', 'Secretaría de Salud')]},
+        {'id': 'n2', 'label': 'Segundo nivel ', 'children': [capa('ss2', 'Secretaría de Salud'), capa('imss', 'IMSS')]},
+    ]}]
+    assert nombres_claros(arbol) == {'ss1': 'Secretaría de Salud (Primer nivel)', 'ss2': 'Secretaría de Salud (Segundo nivel)'}

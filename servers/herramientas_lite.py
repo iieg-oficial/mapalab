@@ -1,13 +1,15 @@
 from __future__ import annotations
 
+from collections import Counter
 from typing import Optional
 
 from fastmcp import FastMCP
 from pydantic import Field
 
+from app.services.layer_tree_service import get_cached_state
+from servers.busqueda import indice_de_capas
 from servers.estadisticas import layer_stats as _layer_stats
 from servers.herramientas_lectura import buscar_capas_en_arbol
-from app.services.layer_tree_service import get_cached_state
 from servers.municipios import resolve_municipios
 from servers.resolve import MAX_REFERENCIA, es_capa, normalizar
 from servers.servidor import ESCRITURA, LECTURA, TIMEOUT_TOOL_S, como_error_de_tool
@@ -27,6 +29,18 @@ mcp_lite = FastMCP(
 
 def _solo(datos: dict, *llaves: str) -> dict:
     return {k: datos[k] for k in llaves if datos.get(k) is not None}
+
+
+def nombres_claros(arbol: list[dict]) -> dict[str, str]:
+    indice = indice_de_capas(arbol)
+    repetidos = Counter((e['node'].get('label') or '').strip() for e in indice.values())
+    claros: dict[str, str] = {}
+    for capa_id, entrada in indice.items():
+        etiqueta = (entrada['node'].get('label') or '').strip()
+        padre = entrada['path'][-2].strip() if len(entrada['path']) > 1 else ''
+        if repetidos[etiqueta] > 1 and padre:
+            claros[capa_id] = f'{etiqueta} ({padre})'
+    return claros
 
 
 def _contar_capas(nodo: dict) -> int:
@@ -79,7 +93,8 @@ def buscar_capas(
     """Busca capas del mapa por tema. Úsala primero: da el id que piden las demás."""
     with como_error_de_tool():
         capas = buscar_capas_en_arbol(texto.strip())
-    return [{'id': c['id'], 'nombre': c['label']} for c in capas[:MAX_CAPAS]]
+        claros = nombres_claros(get_cached_state()['tree'])
+    return [{'id': c['id'], 'nombre': claros.get(c['id'], c['label'])} for c in capas[:MAX_CAPAS]]
 
 
 @mcp_lite.tool(annotations=LECTURA, timeout=TIMEOUT_TOOL_S)
@@ -103,7 +118,9 @@ def cifras(
     with como_error_de_tool():
         datos = _layer_stats(layer=capa, field=None, group_by=agrupar, municipio=municipio, municipios=None, year=year, month=None, top=MAX_CLASES)
     capa_resuelta = datos.get('layer') or {}
-    return {'capa': capa_resuelta.get('label') or capa, 'id': capa_resuelta.get('id') or capa, 'filtros': datos.get('filtros') or {}, **_solo(datos, 'conteo', 'agrupado_por', 'clases', 'otras')}
+    capa_id = capa_resuelta.get('id') or capa
+    nombre = nombres_claros(get_cached_state()['tree']).get(capa_id) or capa_resuelta.get('label') or capa
+    return {'capa': nombre, 'id': capa_id, 'filtros': datos.get('filtros') or {}, **_solo(datos, 'conteo', 'agrupado_por', 'clases', 'otras')}
 
 
 @mcp_lite.tool(annotations=ESCRITURA, timeout=TIMEOUT_TOOL_S)
