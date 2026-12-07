@@ -6,6 +6,7 @@ import Loading from '@components/Loading';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Tooltip from '@components/Tooltip';
 import { useAvisoSeleccion } from './avisoSeleccion';
+import { CONTENEDOR_ITEM_CAPA, RELLENO_ITEM_CAPA } from '@constants/panelCapas';
 import { findLayerDef } from '@pages/maps/helpers/wmsConfig';
 import { hasHexbinMode } from '@pages/maps/helpers/serviceMode';
 import { slotMembershipOf } from '@pages/maps/helpers/swipeMode';
@@ -166,12 +167,13 @@ const ActiveLayerItem = ({ layer, dragHandleProps, isPinned = false }) => {
     return (
         <div
             ref={itemRef}
+            data-capa-item
             role="button"
             tabIndex={0}
             aria-pressed={isSelected}
             className={`
-                rounded-[7px] border border-transparent hover:border-[#EAEFFA]
-                transition-all hover:shadow-sm cursor-pointer overflow-hidden
+                ${CONTENEDOR_ITEM_CAPA} hover:border-[#EAEFFA]
+                transition-all hover:shadow-sm cursor-pointer
                 ${isSelected ? 'bg-[#F7F0FA] ring-1 ring-[#70308A]' : layer.visible ? 'bg-white' : 'bg-[#EFF3FC]'}
             `}
             onClick={handleClickOnLayer}
@@ -183,7 +185,7 @@ const ActiveLayerItem = ({ layer, dragHandleProps, isPinned = false }) => {
                 content={isSelected ? warningContent : null} variant="warning" placement={isMobile ? 'top' : 'left'}
                 disabled={!isSelected || download.menuOpen || !warningContent} triggerBlock triggerClassName="w-full"
             >
-                <div className="flex flex-col gap-1.5 px-2 py-2 w-full">
+                <div className={`flex flex-col gap-1.5 ${RELLENO_ITEM_CAPA} w-full`}>
                     <div className="flex items-center gap-2 min-h-8 w-full">
                         {isPinned && <PinBadge />}
                         {showHandle && <DragHandle dragHandleProps={dragHandleProps} />}

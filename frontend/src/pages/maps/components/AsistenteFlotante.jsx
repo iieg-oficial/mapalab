@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { useClearance } from 'biombo/react';
-import PillCloseButton from '@components/PillCloseButton';
+import Tooltip from '@components/Tooltip';
+import { MobileSheetCloseButton } from '@components/MobileSheet';
 import { useOutsideClick } from '@hooks/useOutsideClick';
 import { useIsMobile } from '@hooks/useIsMobile';
 import { useIsNonProd } from '@hooks/useDevTools';
 import { useAreaUtil } from '@contexts/AreaUtilContext';
+import { ANCHO_PANEL_CAPAS, SUPERFICIE_PANEL } from '@constants/panelCapas';
 import { useAsistente } from '@pages/maps/hooks/useAsistente';
+import { useDisposicionAsistente } from '@pages/maps/hooks/useDisposicionAsistente';
+import { DISPOSICION } from '@pages/maps/helpers/asistenteDisposicion';
 import AsistentePanel from './AsistentePanel';
-import AsistenteEntrada, { ANCHO_ABIERTO } from './AsistenteEntrada';
+import AsistenteEntrada from './AsistenteEntrada';
 
 const AsistenteFlotante = () => {
     const betaActivo = useIsNonProd();
@@ -23,11 +27,19 @@ const AsistenteFlotante = () => {
     const refs = useRef([contenedorRef]).current;
     const hayConversacion = intercambios.length > 0;
     const abierto = encima || activado || texto !== '' || hayConversacion;
+    const abajo = (isMobile ? 56 : 44) + margenes.bottom;
+    const { disposicion, derechaPanel, altoMaximo } = useDisposicionAsistente({
+        contenedorRef,
+        conversacion: hayConversacion,
+        habilitado: betaActivo && !isMobile,
+        abajo,
+    });
+    const apilado = disposicion === DISPOSICION.apilado;
     const derecha = useClearance(contenedorRef, {
         side: 'right',
         base: (isMobile ? 16 : 8) + margenes.right,
         gap: 12,
-        enabled: !isMobile,
+        enabled: !isMobile && !apilado,
     });
 
     useEffect(() => {
@@ -77,16 +89,19 @@ const AsistenteFlotante = () => {
             onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) cerrarSiVacio(); }}
             className="fixed z-12 flex flex-col items-end gap-2 transition-[right] duration-300 ease-out"
             style={{
-                right: derecha,
-                bottom: (isMobile ? 56 : 44) + margenes.bottom,
+                right: apilado ? derechaPanel : derecha,
+                bottom: abajo,
+                maxHeight: isMobile ? '60dvh' : altoMaximo,
             }}
         >
             {hayConversacion && (
-                <section aria-label="Conversación con el asistente" className={`relative ${ANCHO_ABIERTO} rounded-[16px] bg-[#F9FBFF] shadow-[0_5px_20px_#1A26641A]`}>
-                    <div className="absolute top-2 right-2">
-                        <PillCloseButton onClick={cerrar} tooltip="Cerrar la conversación" ariaLabel="Cerrar la conversación" size="sm" reveal="siempre" placement="left" />
+                <section aria-label="Conversación con el asistente" className={`${ANCHO_PANEL_CAPAS} min-h-0 flex flex-col ${SUPERFICIE_PANEL}`}>
+                    <div className="flex justify-end shrink-0 px-3 pt-2 opacity-70 hover:opacity-100 transition-opacity">
+                        <Tooltip content="Cerrar la conversación" placement="left">
+                            <MobileSheetCloseButton onClick={cerrar} />
+                        </Tooltip>
                     </div>
-                    <div ref={scrollRef} className="max-h-[50vh] overflow-y-auto flex flex-col gap-5 p-4 pr-10">
+                    <div ref={scrollRef} className="min-h-0 overflow-y-auto flex flex-col gap-5 px-3 pb-3">
                         {intercambios.map((intercambio, i) => (
                             <AsistentePanel
                                 key={intercambio.id}
