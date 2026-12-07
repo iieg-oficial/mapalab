@@ -16,6 +16,8 @@ jobs:
       contents: read
     outputs:
       frontend: ${{ steps.carpetas.outputs.frontend }}
+      backend: ${{ steps.carpetas.outputs.backend }}
+      servers: ${{ steps.carpetas.outputs.servers }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -24,7 +26,7 @@ jobs:
       - id: carpetas
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
-        run: bash .github/scripts/carpetas-cambiadas.sh frontend
+        run: bash .github/scripts/carpetas-cambiadas.sh frontend backend servers
 
   test:
     needs: alcance
@@ -32,3 +34,10 @@ jobs:
     uses: ./.github/workflows/test-frontend.yml
     with:
       correr: ${{ needs.alcance.outputs.frontend != 'false' }}
+
+  test-backend:
+    needs: alcance
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/test-backend.yml
+    with:
+      correr: ${{ needs.alcance.outputs.backend != 'false' || needs.alcance.outputs.servers != 'false' }}
