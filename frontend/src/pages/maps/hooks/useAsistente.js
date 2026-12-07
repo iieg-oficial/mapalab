@@ -1,0 +1,100 @@
+import { useState, useRef, useCallback, useEffect } from 'react';
+import { preguntarAsistente } from '@services/asistenteService';
+import { fetchShare } from '@services/shareService';
+import { useShareDeserializer } from '@pages/maps/hooks/useShareDeserializer';
+import { useShareSerializer } from '@pages/maps/hooks/useShareSerializer';
+
+const INTERCAMBIO_INICIAL = { pasos: [], texto: '', url: '', fuentes: [], error: '', activo: true, aplicado: false };
+
+const FORMATO = new Intl.NumberFormat('es-MX');
+
+export const lineaFuente = ({ capa, municipio, year, conteo }) => {
+    const partes = [capa, municipio, year].filter(Boolean).join(' · ');
+    return `Fuente: ${partes} → ${FORMATO.format(conteo)}`;
+};
+
+const actualizarPaso = (pasos, evento) => {
+    const indice = pasos.findLastIndex(p => p.tool === evento.tool && p.estado === 'inicio');
+    if (evento.estado === 'inicio' || indice === -1) {
+        return [...pasos, { tool: evento.tool, etiqueta: evento.etiqueta, estado: evento.estado }];
+    }
+    return pasos.map((p, i) => (i === indice ? { ...p, estado: evento.estado } : p));
+};
+
+export const useAsistente = () => {
+    const [intercambios, setIntercambios] = useState([]);
+    const abortRef = useRef(null);
+    const previosRef = useRef(new Map());
+    const contadorRef = useRef(0);
+    const deserialize = useShareDeserializer();
+    const serialize = useShareSerializer();
+
+    const cancelar = useCallback(() => {
+        abortRef.current?.abort();
+        abortRef.current = null;
+    }, []);
+
+    const limpiar = useCallback(() => {
+        cancelar();
+        previosRef.current.clear();
+        setIntercambios([]);
+    }, [cancelar]);
+
+    useEffect(() => cancelar, [cancelar]);
+
+    const actualizar = useCallback((id, cambio) => {
+        setIntercambios(lista => lista.map(i => (i.id === id ? { ...i, ...cambio(i) } : i)));
+    }, []);
+
+    const aplicarMapa = useCallback(async (id, mapaId) => {
+        const envelope = await fetchShare(mapaId);
+        if (!envelope) throw new Error('No se encontró el mapa');
+        previosRef.current.set(id, serialize('single'));
+        if (!deserialize(envelope)) throw new Error('No se pudo aplicar el mapa');
+        actualizar(id, () => ({ aplicado: true }));
+    }, [deserialize, serialize, actualizar]);
+
+    const preguntar = useCallback(async (pregunta) => {
+        cancelar();
+        const controlador = new AbortController();
+        abortRef.current = controlador;
+        contadorRef.current += 1;
+        const id = contadorRef.current;
+        setIntercambios(lista => [...lista.map(i => ({ ...i, activo: false })), { ...INTERCAMBIO_INICIAL, id, pregunta }]);
+        const pendientes = [];
+        const manejar = (evento) => {
+            if (evento.tipo === 'paso') {
+                actualizar(id, i => ({ pasos: actualizarPaso(i.pasos, evento) }));
+            } else if (evento.tipo === 'mapa') {
+                actualizar(id, () => ({ url: evento.url }));
+                pendientes.push(aplicarMapa(id, evento.id));
+            } else if (evento.tipo === 'fuente') {
+                actualizar(id, i => ({ fuentes: [...i.fuentes, evento] }));
+            } else if (evento.tipo === 'texto') {
+                actualizar(id, i => ({ texto: i.texto + evento.contenido }));
+            } else if (evento.tipo === 'error') {
+                actualizar(id, () => ({ error: evento.mensaje }));
+            }
+        };
+        try {
+            await preguntarAsistente(pregunta, { signal: controlador.signal, onEvento: manejar });
+            await Promise.all(pendientes);
+        } catch (err) {
+            if (controlador.signal.aborted) return;
+            actualizar(id, () => ({ error: err.message }));
+        }
+        if (!controlador.signal.aborted) actualizar(id, () => ({ activo: false }));
+    }, [cancelar, aplicarMapa, actualizar]);
+
+    const deshacer = useCallback((id) => {
+        const previo = previosRef.current.get(id);
+        if (!previo) return;
+        deserialize(previo);
+        previosRef.current.delete(id);
+        actualizar(id, () => ({ aplicado: false }));
+    }, [deserialize, actualizar]);
+
+    const ocupado = intercambios.some(i => i.activo);
+
+    return { intercambios, ocupado, preguntar, limpiar, deshacer };
+};

@@ -6,7 +6,9 @@ está en [`changelog/v1.md`](changelog/v1.md).
 El formato esta basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto se adhiere a [Versionado Semantico](https://semver.org/lang/es/).
 
-## [2.12.16] - 2026-12-07
+## [2.13.1] - 2026-12-07
+
+En `production` salió como 2.12.16 (hotfix #272), número que abajo ya tenía el arreglo del CI.
 
 ### Agregado
 
@@ -14,6 +16,23 @@ y este proyecto se adhiere a [Versionado Semantico](https://semver.org/lang/es/)
   muestra la ruta y cuántas capas tiene, y al desplegarla se activan sus capas desde ahí.
 - La nota al pie de las estadísticas («* …») aparece también en las estadísticas del panel de capas
   activas y en el panel desmontable, como en el modal de detalle.
+
+## [2.13.0] - 2026-12-04
+
+### Agregado
+
+- MCP lite en `/mapalab/mcp-lite` para modelos chicos self-host: cinco tools (`buscar_capas`,
+  `municipio`, `cifras`, `crear_mapa`, `comparar`) con descripciones de una frase y respuestas
+  recortadas, ~2.2 k caracteres contra ~19 k del MCP completo. Usa las mismas funciones que
+  `/mapalab/mcp`, que no cambia.
+
+## [2.12.16] - 2026-12-04
+
+### Corregido
+
+- CI corre en todos los PR, también en los que no cambian archivos (bajadas de `production` a
+  `staging` y `develop` con solo commits de merge): sin `paths-ignore`, `alcance` decide y
+  `test / test` reporta aunque se salte, y el PR ya no queda bloqueado.
 
 ## [2.12.15] - 2026-12-04
 

@@ -3,6 +3,9 @@ export const STOPWORDS = new Set([
     'que', 'u', 'un', 'una', 'unas', 'unos', 'y', 'se', 'su', 'sus'
 ]);
 
+const SYNONYMS = { centro: ['establecimiento'] };
+export const GENERIC = new Set(['centro']);
+
 export const normalize = (text) => {
     if (!text) return '';
     return String(text)
@@ -23,6 +26,7 @@ export const variants = (word) => {
     if (word.length > 3 && word.endsWith('s')) forms.add(word.slice(0, -1));
     if (word.length > 4 && word.endsWith('es')) forms.add(word.slice(0, -2));
     if (word.length > 4 && word.endsWith('ces')) forms.add(`${word.slice(0, -3)}z`);
+    Array.from(forms).forEach(form => (SYNONYMS[form] || []).forEach(synonym => forms.add(synonym)));
     return forms;
 };
 
