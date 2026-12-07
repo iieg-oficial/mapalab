@@ -159,6 +159,10 @@ html::-webkit-scrollbar-thumb:hover {
     animation: asistente-giro 6s linear infinite;
 }
 
+.asistente-borde[data-quieto] {
+    animation-play-state: paused;
+}
+
 @media (prefers-reduced-motion: reduce) {
     .asistente-borde {
         animation: none;

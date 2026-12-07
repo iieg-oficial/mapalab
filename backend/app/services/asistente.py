@@ -7,7 +7,7 @@ import httpx
 from app.config import settings
 from app.services import asistente_guardia as guardia
 
-MAX_PASOS = 5
+MAX_PASOS = 8
 TIMEOUT_OLLAMA_S = 120.0
 TIMEOUT_MCP_S = 60.0
 MAX_RESULTADO = 3000
@@ -16,10 +16,13 @@ INSTRUCCIONES = (
     'Eres el asistente de MapaLab del IIEG Jalisco. Responde en español, en dos o tres frases. '
     'Usa las tools para buscar capas, contar y crear mapas; no inventes datos, ids ni enlaces. '
     'Cada cifra va con el nombre de la capa de donde salió. '
-    'Si te piden ver algo en el mapa, termina creando el mapa. No escribas la url del mapa: el visor lo abre solo.'
+    'Si te piden ver algo en el mapa, termina creando el mapa. No escribas la url del mapa: el visor lo abre solo. '
+    'Solo al final, con las cifras ya devueltas por cifras, puedes ponerlas en una tabla Markdown. '
+    'Si preguntan qué capas o temas hay, usa temas.'
 )
 
 ETIQUETAS = {
+    'temas': 'Revisando los temas',
     'buscar_capas': 'Buscando capas',
     'municipio': 'Ubicando el municipio',
     'cifras': 'Contando',
@@ -123,6 +126,23 @@ def _mapa_de(texto: str) -> Optional[dict]:
     return {'id': encontrado.group(1), 'url': url} if encontrado else None
 
 
+def _respuesta_temas(texto: str) -> Optional[str]:
+    try:
+        datos = json.loads(texto)
+    except ValueError:
+        return None
+    if not isinstance(datos, dict):
+        return None
+    if 'temas' in datos:
+        lineas = [f"- **{t['tema']}** ({t['capas']} capas)" + (f": {', '.join(t['subtemas'])}" if t.get('subtemas') else '') for t in datos['temas']]
+        return 'Estos son los temas del visor:\n\n' + '\n'.join(lineas) + '\n\nPregúntame por uno para ver sus capas.'
+    if 'tema' in datos:
+        lineas = [f"- **{s['subtema']}** ({s['capas']} capas)" for s in datos.get('subtemas') or []]
+        lineas += [f"- {c['nombre']}" for c in datos.get('capas') or []]
+        return f"En **{datos['tema']}** hay:\n\n" + '\n'.join(lineas)
+    return None
+
+
 async def responder(pregunta: str) -> AsyncIterator[str]:
     mensajes: list[dict] = [{'role': 'user', 'content': f'{INSTRUCCIONES}\n\n{pregunta}'}]
     evidencia, hubo_mapa, reintentado = [pregunta], False, False
@@ -150,6 +170,11 @@ async def responder(pregunta: str) -> AsyncIterator[str]:
                     yield _evento('paso', tool=nombre, etiqueta=ETIQUETAS.get(nombre, nombre), estado='inicio')
                     texto, fallo = await _llamar_tool(cliente, nombre, argumentos)
                     yield _evento('paso', tool=nombre, etiqueta=ETIQUETAS.get(nombre, nombre), estado='error' if fallo else 'fin')
+                    directa = None if fallo or nombre != 'temas' else _respuesta_temas(texto)
+                    if directa:
+                        yield _evento('texto', contenido=directa)
+                        yield _evento('fin')
+                        return
                     if not fallo and nombre == 'municipio':
                         claves.update(_claves_de(texto))
                     fuente = None if fallo or nombre != 'cifras' else _fuente_de(texto, claves)
@@ -159,7 +184,8 @@ async def responder(pregunta: str) -> AsyncIterator[str]:
                     if mapa:
                         hubo_mapa = True
                         yield _evento('mapa', **mapa)
-                    evidencia.append(texto)
+                    if nombre != 'buscar_capas':
+                        evidencia.append(texto)
                     mensajes.append({'role': 'tool', 'tool_name': nombre, 'content': texto})
             yield _evento('texto', contenido='No alcancé a terminar. Prueba con una pregunta más concreta.')
             yield _evento('fin')
