@@ -24,6 +24,7 @@ const AsistenteEntrada = ({ abierto, texto, onTexto, onEnviar, ocupado, inputRef
     return (
         <form
             onSubmit={enviar}
+            data-quieto={abierto && !ocupado ? '' : undefined}
             className={`asistente-borde rounded-full p-0.5 shadow-[0_2px_8px_rgba(0,0,0,0.15)] self-end shrink-0 overflow-hidden transition-[width] duration-300 ease-out ${abierto ? ANCHO_PANEL_CAPAS : 'w-13.5'}`}
         >
             <div className={`flex items-center ${ALTO_CAPAS_MINIMIZADO} rounded-full bg-white`}>
