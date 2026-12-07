@@ -24,7 +24,7 @@ const SiderSearch = ({
     const [seleccionado, setSeleccionado] = useState(false);
     const [enfocado, setEnfocado] = useState(false);
     const debouncedQuery = useDebounce(query, 500);
-    const { groups, count, isLoading } = useLayerSearch(debouncedQuery);
+    const { groups, nodes, count, isLoading } = useLayerSearch(debouncedQuery);
     const inputRef = useRef(null);
     const wrapperRef = useRef(null);
     const pendingFocusRef = useRef(false);
@@ -104,6 +104,7 @@ const SiderSearch = ({
         <SearchResults
             query={debouncedQuery}
             groups={groups}
+            nodes={nodes}
             count={count}
             onToggleLayer={onToggleLayer}
             activeLayerIds={activeLayerIds}
