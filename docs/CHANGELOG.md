@@ -8,7 +8,7 @@ y este proyecto se adhiere a [Versionado Semantico](https://semver.org/lang/es/)
 
 ## [2.13.1] - 2026-12-07
 
-En `production` salió como 2.12.16 (hotfix #272), número que abajo ya tenía el arreglo del CI.
+En `production` salió como 2.12.16 (hotfix #272) y 2.12.17 (#275); abajo 2.12.16 ya era el arreglo del CI.
 
 ### Agregado
 
@@ -16,6 +16,11 @@ En `production` salió como 2.12.16 (hotfix #272), número que abajo ya tenía e
   muestra la ruta y cuántas capas tiene, y al desplegarla se activan sus capas desde ahí.
 - La nota al pie de las estadísticas («* …») aparece también en las estadísticas del panel de capas
   activas y en el panel desmontable, como en el modal de detalle.
+
+### Cambiado
+
+- Con un municipio, región o la ZMG seleccionados, el botón de la vista por municipio se pinta en
+  naranja: relleno `#FFF2E5`, contorno y texto `#FF8300`.
 
 ## [2.13.0] - 2026-12-04
 
