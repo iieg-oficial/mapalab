@@ -1,5 +1,8 @@
 import { buildAutoTerms } from './searchTerms';
 import { buildIndex, parseQuery, scoreIndex } from './searchScoring';
+import { rebuildNodeIndex } from './searchNodes';
+
+export { findNodeMatches } from './searchNodes';
 
 const buildLeaf = (leaf, tema, temaLabel, subtema, subtemaLabel, pathLabels) => {
     const searchMeta = leaf.searchMeta || {};
@@ -74,6 +77,7 @@ export const rebuildSearchConfig = (tree) => {
     }
     SEARCH_CONFIG = config;
     SEARCH_INDEX = index;
+    rebuildNodeIndex(tree, id => id in config);
     return config;
 };
 

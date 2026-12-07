@@ -285,7 +285,7 @@ const NumeraliaPanel = () => {
 
                         {modo === 'resumen' && !ambos && capaOtra && <ResumenCapas layerId={layerId} lado={lado} metadata={metadata} capaOtra={capaOtra} />}
                         {modo === 'resumen' && !ambos && !capaOtra && (
-                            <TarjetasResumen slots={slots} propias={valoresPropios} onQuitarPropia={(i) => quitarPersonalizada(layerId, i)} />
+                            <TarjetasResumen slots={slots} propias={valoresPropios} onQuitarPropia={(i) => quitarPersonalizada(layerId, i)} pie={metadata?.nombre_pie_numeralia} />
                         )}
                     </div>
                 </section>
