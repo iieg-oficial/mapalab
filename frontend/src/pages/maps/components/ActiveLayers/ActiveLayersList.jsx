@@ -1,5 +1,6 @@
 import { useContext, useCallback, useMemo, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
+import { useObstacle } from 'biombo/react';
 import MapsContext from '@contexts/MapsContext';
 import { useActiveLayersLogic } from '../../hooks/useActiveLayersLogic';
 import { useAlwaysOnTopPinning, sortItemsWithPinnedFirst } from '../../hooks/useAlwaysOnTopPinning';
@@ -95,6 +96,8 @@ const ActiveLayersListInner = ({ onCollapseChange }) => {
         [rawUnifiedLayers, pinnedLayerIds, initialOrder]
     );
     const collapse = useLayerCollapse(unifiedLayers);
+    const obstaculoRef = useRef(null);
+    useObstacle(obstaculoRef);
     useEffect(() => { onCollapseChange?.(collapse.isCollapsed); }, [collapse.isCollapsed, onCollapseChange]);
 
     const [searchOpen, setSearchOpen] = useState(false);
@@ -200,7 +203,7 @@ const ActiveLayersListInner = ({ onCollapseChange }) => {
 
     if (collapse.isCollapsed) {
         return (
-            <div className={`relative w-auto flex items-center justify-end pt-1 pl-1`}>
+            <div ref={obstaculoRef} className={`relative w-auto flex items-center justify-end pt-1 pl-1`}>
                 <Tooltip content={unifiedLayers.length > 0 ? 'Expandir capas activas' : 'No hay capas activas'}>
                     <button
                         onClick={collapse.handleExpand}
@@ -216,7 +219,7 @@ const ActiveLayersListInner = ({ onCollapseChange }) => {
     }
 
     return (
-        <div className="relative w-auto px-4.5 pt-2 pb-4.5 rounded-[10px] bg-[#F9FBFF] shadow-[0_5px_20px_#1A26641A] flex-1 min-h-0 flex flex-col max-md:pointer-events-auto">
+        <div ref={obstaculoRef} className="relative w-auto px-4.5 pt-2 pb-4.5 rounded-[10px] bg-[#F9FBFF] shadow-[0_5px_20px_#1A26641A] flex-1 min-h-0 flex flex-col max-md:pointer-events-auto">
             <div className="flex items-center justify-between shrink-0">
                 <div className="flex items-center gap-3">
                     <Icon name="capa_activa" className="size-8" />
