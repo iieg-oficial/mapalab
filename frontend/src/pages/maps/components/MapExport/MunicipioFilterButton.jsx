@@ -10,7 +10,7 @@ import MunicipioFilterPanel from './MunicipioFilterPanel';
 const buildLabel = (municipioMode) => {
     const { active, scope, scopeLabel } = municipioMode;
     if (!active || !scope?.type) return 'Jalisco';
-    if (scope.type === SCOPE_TYPES.ZMG) return 'ZMG';
+    if (scope.type === SCOPE_TYPES.ZMG) return 'AMG';
     if (scope.type === SCOPE_TYPES.REGION) return scope.value || 'Región';
     return scopeLabel || 'Jalisco';
 };
@@ -18,7 +18,7 @@ const buildLabel = (municipioMode) => {
 const SIGLA_POR_SCOPE = {
     [SCOPE_TYPES.MUNICIPIO]: 'MUN',
     [SCOPE_TYPES.REGION]: 'REG',
-    [SCOPE_TYPES.ZMG]: 'ZMG',
+    [SCOPE_TYPES.ZMG]: 'AMG',
 };
 
 const buildSigla = ({ active, scope }) => (active && SIGLA_POR_SCOPE[scope?.type]) || 'JAL';
