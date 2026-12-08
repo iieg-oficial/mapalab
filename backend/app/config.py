@@ -50,6 +50,9 @@ class Settings(BaseSettings):
     MAPALAB_PUBLIC_BASE_URL: Optional[str] = Field(default=None)
     MAPALAB_SESSION_SECRET: Optional[str] = Field(default=None)
     MAPALAB_SESSION_HOURS: int = Field(default=8)
+    ASISTENTE_OLLAMA_URL: Optional[str] = Field(default=None)
+    ASISTENTE_MODELO: Optional[str] = Field(default=None)
+    ASISTENTE_MCP_URL: Optional[str] = Field(default=None)
 
     @field_validator('CORS_ORIGINS', mode='before')
     @classmethod

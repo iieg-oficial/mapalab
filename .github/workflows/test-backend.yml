@@ -1,0 +1,38 @@
+name: Test Backend
+
+on:
+  workflow_call:
+    inputs:
+      correr:
+        description: 'false salta los tests (no cambió backend/ ni servers/)'
+        required: false
+        type: boolean
+        default: true
+
+jobs:
+  test:
+    if: ${{ inputs.correr }}
+    runs-on: [self-hosted, linux, iieg]
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      PIP_DISABLE_PIP_VERSION_CHECK: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.15'
+      - name: Install dependencies
+        run: |
+          export PIP_CACHE_DIR="$HOME/.cache/ci-pip"
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -r backend/requirements.txt pytest
+      - name: Test
+        working-directory: ./backend
+        env:
+          PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/backend
+        run: '"$RUNNER_TEMP/venv/bin/python" -m pytest -q test -p no:cacheprovider'

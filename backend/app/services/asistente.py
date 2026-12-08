@@ -1,0 +1,193 @@
+import json
+import re
+from typing import Any, AsyncIterator, Optional
+
+import httpx
+
+from app.config import settings
+from app.services import asistente_guardia as guardia
+
+MAX_PASOS = 8
+TIMEOUT_OLLAMA_S = 120.0
+TIMEOUT_MCP_S = 60.0
+MAX_RESULTADO = 3000
+
+INSTRUCCIONES = (
+    'Eres el asistente de MapaLab del IIEG Jalisco. Responde en español, en dos o tres frases. '
+    'Usa las tools para buscar capas, contar y crear mapas; no inventes datos, ids ni enlaces. '
+    'Cada cifra va con el nombre de la capa de donde salió. '
+    'Si te piden ver algo en el mapa, termina creando el mapa. No escribas la url del mapa: el visor lo abre solo. '
+    'Solo al final, con las cifras ya devueltas por cifras, puedes ponerlas en una tabla Markdown. '
+    'Si preguntan qué capas o temas hay, usa temas.'
+)
+
+ETIQUETAS = {
+    'temas': 'Revisando los temas',
+    'buscar_capas': 'Buscando capas',
+    'municipio': 'Ubicando el municipio',
+    'cifras': 'Contando',
+    'crear_mapa': 'Armando el mapa',
+    'comparar': 'Armando el comparador',
+}
+
+_SHARE_ID = re.compile(r'[?&]s=([A-Za-z0-9_-]+)')
+_herramientas: Optional[list[dict]] = None
+
+
+def disponible() -> bool:
+    return bool(settings.ASISTENTE_OLLAMA_URL and settings.ASISTENTE_MODELO and settings.ASISTENTE_MCP_URL)
+
+
+def _evento(tipo: str, **datos: Any) -> str:
+    return json.dumps({'tipo': tipo, **datos}, ensure_ascii=False) + '\n'
+
+
+async def _rpc_mcp(cliente: httpx.AsyncClient, metodo: str, params: Optional[dict] = None) -> dict:
+    cuerpo = {'jsonrpc': '2.0', 'id': 1, 'method': metodo, 'params': params or {}}
+    respuesta = await cliente.post(
+        settings.ASISTENTE_MCP_URL,
+        json=cuerpo,
+        headers={'Accept': 'application/json, text/event-stream', 'User-Agent': 'mapalab-asistente'},
+        timeout=TIMEOUT_MCP_S,
+    )
+    respuesta.raise_for_status()
+    texto = respuesta.text
+    for linea in texto.splitlines():
+        if linea.startswith('data:'):
+            return json.loads(linea[5:].strip())
+    return json.loads(texto)
+
+
+async def _tools_ollama(cliente: httpx.AsyncClient) -> list[dict]:
+    global _herramientas
+    if _herramientas is None:
+        datos = await _rpc_mcp(cliente, 'tools/list')
+        _herramientas = [
+            {'type': 'function', 'function': {'name': t['name'], 'description': t.get('description', ''), 'parameters': t['inputSchema']}}
+            for t in datos['result']['tools']
+        ]
+    return _herramientas
+
+
+async def _llamar_tool(cliente: httpx.AsyncClient, nombre: str, argumentos: dict) -> tuple[str, bool]:
+    try:
+        datos = await _rpc_mcp(cliente, 'tools/call', {'name': nombre, 'arguments': argumentos})
+    except (httpx.HTTPError, ValueError) as exc:
+        return f'Error de la tool: {type(exc).__name__}', True
+    resultado = datos.get('result') or {}
+    texto = ''.join(c.get('text', '') for c in resultado.get('content', []))
+    return texto[:MAX_RESULTADO], bool(resultado.get('isError'))
+
+
+async def _chat(cliente: httpx.AsyncClient, mensajes: list[dict], tools: list[dict]) -> dict:
+    cuerpo = {
+        'model': settings.ASISTENTE_MODELO,
+        'messages': mensajes,
+        'tools': tools,
+        'stream': False,
+        'think': False,
+        'keep_alive': '30m',
+        'options': {'num_ctx': 8192, 'temperature': 0.2},
+    }
+    respuesta = await cliente.post(f'{settings.ASISTENTE_OLLAMA_URL.rstrip("/")}/api/chat', json=cuerpo, timeout=TIMEOUT_OLLAMA_S)
+    respuesta.raise_for_status()
+    return respuesta.json()['message']
+
+
+def _claves_de(texto: str) -> dict[str, str]:
+    try:
+        datos = json.loads(texto)
+    except ValueError:
+        return {}
+    return {str(m['clave']): m['nombre'] for m in datos if isinstance(m, dict) and 'clave' in m and 'nombre' in m} if isinstance(datos, list) else {}
+
+
+def _fuente_de(texto: str, claves: Optional[dict[str, str]] = None) -> Optional[dict]:
+    try:
+        datos = json.loads(texto)
+    except ValueError:
+        return None
+    if not isinstance(datos, dict) or 'conteo' not in datos:
+        return None
+    filtros = datos.get('filtros') or {}
+    municipio = filtros.get('municipio')
+    municipio = (claves or {}).get(str(municipio), municipio)
+    fuente = {'capa': datos.get('capa'), 'id': datos.get('id'), 'conteo': datos['conteo'], 'municipio': municipio, 'year': filtros.get('year')}
+    return {k: v for k, v in fuente.items() if v is not None}
+
+
+def _mapa_de(texto: str) -> Optional[dict]:
+    try:
+        datos = json.loads(texto)
+    except ValueError:
+        return None
+    url = datos.get('url') if isinstance(datos, dict) else None
+    encontrado = _SHARE_ID.search(url or '')
+    return {'id': encontrado.group(1), 'url': url} if encontrado else None
+
+
+def _respuesta_temas(texto: str) -> Optional[str]:
+    try:
+        datos = json.loads(texto)
+    except ValueError:
+        return None
+    if not isinstance(datos, dict):
+        return None
+    if 'temas' in datos:
+        lineas = [f"- **{t['tema']}** ({t['capas']} capas)" + (f": {', '.join(t['subtemas'])}" if t.get('subtemas') else '') for t in datos['temas']]
+        return 'Estos son los temas del visor:\n\n' + '\n'.join(lineas) + '\n\nPregúntame por uno para ver sus capas.'
+    if 'tema' in datos:
+        lineas = [f"- **{s['subtema']}** ({s['capas']} capas)" for s in datos.get('subtemas') or []]
+        lineas += [f"- {c['nombre']}" for c in datos.get('capas') or []]
+        return f"En **{datos['tema']}** hay:\n\n" + '\n'.join(lineas)
+    return None
+
+
+async def responder(pregunta: str) -> AsyncIterator[str]:
+    mensajes: list[dict] = [{'role': 'user', 'content': f'{INSTRUCCIONES}\n\n{pregunta}'}]
+    evidencia, hubo_mapa, reintentado = [pregunta], False, False
+    claves: dict[str, str] = {}
+    async with httpx.AsyncClient() as cliente:
+        try:
+            tools = await _tools_ollama(cliente)
+            for _ in range(MAX_PASOS + 1):
+                mensaje = await _chat(cliente, mensajes, tools)
+                mensajes.append(mensaje)
+                llamadas = mensaje.get('tool_calls') or []
+                if not llamadas:
+                    texto = guardia.limpiar(mensaje.get('content') or '')
+                    falla = guardia.problema(texto, '\n'.join(evidencia), hubo_mapa)
+                    if falla and not reintentado:
+                        reintentado = True
+                        mensajes.append({'role': 'user', 'content': guardia.RECORDATORIOS[falla]})
+                        continue
+                    yield _evento('texto', contenido=guardia.RESPALDOS[falla] if falla else texto)
+                    yield _evento('fin')
+                    return
+                for llamada in llamadas:
+                    funcion = llamada['function']
+                    nombre, argumentos = funcion['name'], funcion.get('arguments') or {}
+                    yield _evento('paso', tool=nombre, etiqueta=ETIQUETAS.get(nombre, nombre), estado='inicio')
+                    texto, fallo = await _llamar_tool(cliente, nombre, argumentos)
+                    yield _evento('paso', tool=nombre, etiqueta=ETIQUETAS.get(nombre, nombre), estado='error' if fallo else 'fin')
+                    directa = None if fallo or nombre != 'temas' else _respuesta_temas(texto)
+                    if directa:
+                        yield _evento('texto', contenido=directa)
+                        yield _evento('fin')
+                        return
+                    if not fallo and nombre == 'municipio':
+                        claves.update(_claves_de(texto))
+                    fuente = None if fallo or nombre != 'cifras' else _fuente_de(texto, claves)
+                    if fuente:
+                        yield _evento('fuente', **fuente)
+                    mapa = None if fallo else _mapa_de(texto)
+                    if mapa:
+                        hubo_mapa = True
+                        yield _evento('mapa', **mapa)
+                    if nombre != 'buscar_capas':
+                        evidencia.append(texto)
+                    mensajes.append({'role': 'tool', 'tool_name': nombre, 'content': texto})
+            yield _evento('texto', contenido='No alcancé a terminar. Prueba con una pregunta más concreta.')
+            yield _evento('fin')
+        except httpx.HTTPError as exc:
+            yield _evento('error', mensaje=f'El asistente no está disponible ({type(exc).__name__}).')
