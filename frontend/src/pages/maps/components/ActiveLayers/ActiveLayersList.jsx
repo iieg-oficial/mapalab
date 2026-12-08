@@ -6,7 +6,6 @@ import { useActiveLayersLogic } from '../../hooks/useActiveLayersLogic';
 import { useAlwaysOnTopPinning, sortItemsWithPinnedFirst } from '../../hooks/useAlwaysOnTopPinning';
 import { useLayerCollapse } from './hooks/useLayerCollapse';
 import { useLayerSorting } from './hooks/useLayerSorting';
-import { usePublicarEspacioCapas } from './hooks/usePublicarEspacioCapas';
 import { LegendsVisibilityProvider } from './hooks/useLegendsVisibility';
 import { StatsVisibilityProvider } from './hooks/useStatsVisibility';
 import { SortableList, SortableItem } from './SortableList';
@@ -100,7 +99,6 @@ const ActiveLayersListInner = ({ onCollapseChange }) => {
     const collapse = useLayerCollapse(unifiedLayers);
     const obstaculoRef = useRef(null);
     useObstacle(obstaculoRef);
-    usePublicarEspacioCapas(obstaculoRef, !collapse.isCollapsed, selectedLayerForSymbology?.id);
     useEffect(() => { onCollapseChange?.(collapse.isCollapsed); }, [collapse.isCollapsed, onCollapseChange]);
 
     const [searchOpen, setSearchOpen] = useState(false);

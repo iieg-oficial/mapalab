@@ -1,129 +1,108 @@
 import { useEffect, useRef, useState } from 'react';
-import { useClearance } from 'biombo/react';
 import Tooltip from '@components/Tooltip';
 import { MobileSheetCloseButton } from '@components/MobileSheet';
 import { useOutsideClick } from '@hooks/useOutsideClick';
 import { useIsMobile } from '@hooks/useIsMobile';
-import { useIsNonProd } from '@hooks/useDevTools';
 import { useAreaUtil } from '@contexts/AreaUtilContext';
-import { ANCHO_PANEL_CAPAS, SUPERFICIE_PANEL } from '@constants/panelCapas';
+import { useAsistenteAbierto } from '@contexts/AsistenteContext';
+import { SUPERFICIE_PANEL } from '@constants/panelCapas';
 import { useAsistente } from '@pages/maps/hooks/useAsistente';
-import { useDisposicionAsistente } from '@pages/maps/hooks/useDisposicionAsistente';
-import { DISPOSICION } from '@pages/maps/helpers/asistenteDisposicion';
 import AsistentePanel from './AsistentePanel';
 import AsistenteEntrada from './AsistenteEntrada';
 
+const REFS_VACIOS = [];
+const PROPIO = '[data-asistente-boton], [data-asistente-entrada], [data-asistente-conversacion]';
+const ANCHO = 'w-[min(32rem,calc(100vw-2rem))]';
+const ALTO_ENTRADA = 54;
+const SEPARACION = 12;
+const MARGEN_SUPERIOR = 24;
+const EASE = 'ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none';
+const DESVANECIDO = '[mask-image:linear-gradient(to_bottom,transparent,#000_4.5rem)]';
+
 const AsistenteFlotante = () => {
-    const betaActivo = useIsNonProd();
+    const { abierto, cerrar } = useAsistenteAbierto();
     const isMobile = useIsMobile();
     const { margenes } = useAreaUtil();
     const { intercambios, ocupado, preguntar, limpiar, deshacer } = useAsistente();
-    const [encima, setEncima] = useState(false);
-    const [activado, setActivado] = useState(false);
     const [texto, setTexto] = useState('');
-    const contenedorRef = useRef(null);
     const inputRef = useRef(null);
     const scrollRef = useRef(null);
-    const refs = useRef([contenedorRef]).current;
     const hayConversacion = intercambios.length > 0;
-    const abierto = encima || activado || texto !== '' || hayConversacion;
     const abajo = (isMobile ? 56 : 44) + margenes.bottom;
-    const { disposicion, derechaPanel, altoMaximo } = useDisposicionAsistente({
-        contenedorRef,
-        conversacion: hayConversacion,
-        habilitado: betaActivo && !isMobile,
-        abajo,
-    });
-    const apilado = disposicion === DISPOSICION.apilado;
-    const derecha = useClearance(contenedorRef, {
-        side: 'right',
-        base: (isMobile ? 16 : 8) + margenes.right,
-        gap: 12,
-        enabled: !isMobile && !apilado,
-    });
+    const acoplado = texto !== '' || hayConversacion;
+    const base = abajo + ALTO_ENTRADA + SEPARACION;
+
+    useEffect(() => {
+        if (!abierto) {
+            limpiar();
+            setTexto('');
+            return;
+        }
+        inputRef.current?.focus({ preventScroll: true });
+    }, [abierto, limpiar]);
+
+    useEffect(() => {
+        if (!abierto) return undefined;
+        const alTeclear = (e) => { if (e.key === 'Escape') cerrar(); };
+        document.addEventListener('keydown', alTeclear);
+        return () => document.removeEventListener('keydown', alTeclear);
+    }, [abierto, cerrar]);
 
     useEffect(() => {
         const nodo = scrollRef.current;
         if (nodo) nodo.scrollTop = nodo.scrollHeight;
     }, [intercambios]);
 
-    const cerrarSiVacio = () => {
-        if (texto === '' && !hayConversacion) setActivado(false);
-    };
+    useOutsideClick(REFS_VACIOS, (e) => {
+        if (e.target.closest(PROPIO)) return;
+        if (abierto && !acoplado) cerrar();
+    });
 
-    useOutsideClick(refs, cerrarSiVacio);
-
-    if (!betaActivo) return null;
-
-    const abrir = () => {
-        setActivado(true);
-        inputRef.current?.focus({ preventScroll: true });
-    };
-
-    const escape = () => {
-        setTexto('');
-        if (!hayConversacion) {
-            setActivado(false);
-            inputRef.current?.blur();
-        }
-    };
+    if (!abierto) return null;
 
     const enviar = () => {
         preguntar(texto.trim());
         setTexto('');
     };
 
-    const cerrar = () => {
-        limpiar();
-        setTexto('');
-        setActivado(false);
-        setEncima(false);
-    };
-
     return (
-        <div
-            ref={contenedorRef}
-            data-asistente
-            onMouseEnter={() => setEncima(true)}
-            onMouseLeave={() => setEncima(false)}
-            onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) cerrarSiVacio(); }}
-            className="fixed z-12 flex flex-col items-end gap-2 transition-[right] duration-300 ease-out"
-            style={{
-                right: apilado ? derechaPanel : derecha,
-                bottom: abajo,
-                maxHeight: isMobile ? '60dvh' : altoMaximo,
-            }}
-        >
+        <>
             {hayConversacion && (
-                <section aria-label="Conversación con el asistente" className={`${ANCHO_PANEL_CAPAS} min-h-0 flex flex-col ${SUPERFICIE_PANEL}`}>
+                <section
+                    data-asistente-conversacion
+                    aria-label="Conversación con el asistente"
+                    style={{ bottom: base, maxHeight: `calc(100dvh - ${base + MARGEN_SUPERIOR}px)` }}
+                    className={`fixed left-1/2 -translate-x-1/2 z-12 ${ANCHO} flex flex-col ${SUPERFICIE_PANEL} transition-opacity duration-500 starting:opacity-0 motion-reduce:transition-none`}
+                >
                     <div className="flex justify-end shrink-0 px-3 pt-2 opacity-70 hover:opacity-100 transition-opacity">
-                        <Tooltip content="Cerrar la conversación" placement="left">
+                        <Tooltip content="Cerrar la conversación (Esc)" placement="left">
                             <MobileSheetCloseButton onClick={cerrar} />
                         </Tooltip>
                     </div>
-                    <div ref={scrollRef} className="min-h-0 overflow-y-auto flex flex-col gap-5 px-3 pb-3">
-                        {intercambios.map((intercambio, i) => (
-                            <AsistentePanel
-                                key={intercambio.id}
-                                {...intercambio}
-                                ultimo={i === intercambios.length - 1}
-                                onDeshacer={() => deshacer(intercambio.id)}
-                            />
-                        ))}
+                    <div ref={scrollRef} className={`min-h-0 overflow-y-auto overscroll-contain px-3 pb-3 ${DESVANECIDO}`}>
+                        <div className="flex flex-col gap-5 pt-12">
+                            {intercambios.map((intercambio, i) => (
+                                <AsistentePanel
+                                    key={intercambio.id}
+                                    {...intercambio}
+                                    ultimo={i === intercambios.length - 1}
+                                    onDeshacer={() => deshacer(intercambio.id)}
+                                />
+                            ))}
+                        </div>
                     </div>
                 </section>
             )}
             <AsistenteEntrada
-                abierto={abierto}
                 texto={texto}
                 onTexto={setTexto}
                 onEnviar={enviar}
                 ocupado={ocupado}
                 inputRef={inputRef}
-                onAbrir={abrir}
-                onEscape={escape}
+                style={{ '--abajo': `${abajo}px` }}
+                className={`fixed top-1/2 left-1/2 -translate-x-1/2 z-12 ${ANCHO} transition-[translate,opacity,scale] duration-500 ${EASE} starting:opacity-0 starting:scale-95 ${acoplado ? 'translate-y-[calc(50dvh-100%-var(--abajo))]' : '-translate-y-1/2'}`}
             />
-        </div>
+        </>
     );
 };
 
