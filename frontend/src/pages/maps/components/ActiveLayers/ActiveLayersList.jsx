@@ -202,7 +202,7 @@ const ActiveLayersListInner = ({ onCollapseChange }) => {
 
     if (collapse.isCollapsed) {
         return (
-            <div ref={obstaculoRef} className={`relative w-auto flex items-center justify-end pt-1 pl-1`}>
+            <div ref={obstaculoRef} data-capas-activas className={`relative w-auto flex items-center justify-end pt-1 pl-1`}>
                 <Tooltip content={unifiedLayers.length > 0 ? 'Expandir capas activas' : 'No hay capas activas'}>
                     <button
                         onClick={collapse.handleExpand}
@@ -218,7 +218,7 @@ const ActiveLayersListInner = ({ onCollapseChange }) => {
     }
 
     return (
-        <div ref={obstaculoRef} className={`relative w-auto px-4.5 pt-2 pb-4.5 ${SUPERFICIE_PANEL} flex-1 min-h-0 flex flex-col max-md:pointer-events-auto`}>
+        <div ref={obstaculoRef} data-capas-activas className={`relative w-auto px-4.5 pt-2 pb-4.5 ${SUPERFICIE_PANEL} flex-1 min-h-0 flex flex-col max-md:pointer-events-auto`}>
             <div className="flex items-center justify-between shrink-0">
                 <div className="flex items-center gap-3">
                     <Icon name="capa_activa" className="size-8" />

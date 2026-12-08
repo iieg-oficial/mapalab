@@ -3,6 +3,7 @@ import { preguntarAsistente } from '@services/asistenteService';
 import { fetchShare } from '@services/shareService';
 import { useShareDeserializer } from '@pages/maps/hooks/useShareDeserializer';
 import { useShareSerializer } from '@pages/maps/hooks/useShareSerializer';
+import { borrarConversacion, guardarConversacion, leerConversacion } from '@pages/maps/hooks/conversacionAsistente';
 
 const INTERCAMBIO_INICIAL = { pasos: [], texto: '', url: '', fuentes: [], error: '', activo: true, aplicado: false };
 
@@ -22,10 +23,12 @@ const actualizarPaso = (pasos, evento) => {
 };
 
 export const useAsistente = () => {
-    const [intercambios, setIntercambios] = useState([]);
+    const [intercambios, setIntercambios] = useState(leerConversacion);
     const abortRef = useRef(null);
     const previosRef = useRef(new Map());
-    const contadorRef = useRef(0);
+    const contadorRef = useRef(null);
+    const guardadosRef = useRef(null);
+    if (contadorRef.current === null) contadorRef.current = Math.max(0, ...intercambios.map(i => i.id));
     const deserialize = useShareDeserializer();
     const serialize = useShareSerializer();
 
@@ -37,10 +40,21 @@ export const useAsistente = () => {
     const limpiar = useCallback(() => {
         cancelar();
         previosRef.current.clear();
+        guardadosRef.current = [];
         setIntercambios([]);
+        borrarConversacion();
     }, [cancelar]);
 
     useEffect(() => cancelar, [cancelar]);
+
+    useEffect(() => {
+        const terminados = intercambios.filter(i => !i.activo);
+        const previos = guardadosRef.current;
+        const iguales = previos && previos.length === terminados.length && previos.every((i, n) => i === terminados[n]);
+        if (iguales) return;
+        guardadosRef.current = terminados;
+        if (previos !== null || terminados.length > 0) guardarConversacion(terminados);
+    }, [intercambios]);
 
     const actualizar = useCallback((id, cambio) => {
         setIntercambios(lista => lista.map(i => (i.id === id ? { ...i, ...cambio(i) } : i)));

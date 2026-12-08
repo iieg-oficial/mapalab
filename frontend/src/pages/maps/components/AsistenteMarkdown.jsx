@@ -12,7 +12,7 @@ const COMPONENTES = {
     a: ({ href, children }) => <a href={href} target="_blank" rel="noopener noreferrer" className="text-[#703088] underline">{children}</a>,
     table: ({ children }) => (
         <div className="max-w-full overflow-x-auto">
-            <table className="w-full border-collapse text-[11px]/[16px]">{children}</table>
+            <table className="w-full border-collapse text-[13px]/[18px]">{children}</table>
         </div>
     ),
     th: ({ children }) => <th className="border border-[#191919]/15 px-2 py-1 text-left font-semibold">{children}</th>,

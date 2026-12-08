@@ -11,7 +11,21 @@ vi.mock('@pages/maps/hooks/useShareSerializer', () => ({ useShareSerializer: () 
 const fuente = { tipo: 'fuente', capa: 'Hospitales', id: 'hospitales_imss', conteo: 2, municipio: 'Guadalajara', year: '2024' };
 
 describe('useAsistente', () => {
-    beforeEach(() => preguntarAsistente.mockReset());
+    beforeEach(() => {
+        preguntarAsistente.mockReset();
+        localStorage.clear();
+    });
+
+    it('restaura la conversación guardada en el navegador', async () => {
+        preguntarAsistente.mockImplementationOnce(async (_, { onEvento }) => onEvento({ tipo: 'texto', contenido: 'Hola' }));
+        const primero = renderHook(() => useAsistente());
+        await act(() => primero.result.current.preguntar('uno'));
+        primero.unmount();
+        const { result } = renderHook(() => useAsistente());
+        expect(result.current.intercambios.map(i => i.texto)).toEqual(['Hola']);
+        act(() => result.current.limpiar());
+        expect(localStorage.getItem('mapalab:asistente:conversacion')).toBeNull();
+    });
 
     it('guarda cada pregunta como un intercambio con sus fuentes', async () => {
         preguntarAsistente.mockImplementationOnce(async (_, { onEvento }) => {

@@ -13,6 +13,7 @@ import { useMediaQuery } from '@hooks/useMediaQuery';
 import { useIsMobile } from '@hooks/useIsMobile';
 import { useSider } from '@contexts/SiderContext';
 import { useAreaUtil } from '@contexts/AreaUtilContext';
+import { useAlMinimizarInterfaz } from '@contexts/AsistenteContext';
 import { useZenMode } from './ZenMode';
 import {
     leerPreferenciaCompacta,
@@ -46,6 +47,8 @@ const MapToolsPanel = () => {
         guardarPreferenciaCompacta('1');
         setPreferencia('1');
     }, [acoplado]);
+
+    useAlMinimizarInterfaz(() => setPreferencia('1'));
 
     const alternarCompacto = useCallback(() => {
         const siguiente = isCollapsed ? '0' : '1';

@@ -139,7 +139,7 @@ html::-webkit-scrollbar-thumb:hover {
 
 @property --asistente-angulo {
     syntax: '<angle>';
-    inherits: false;
+    inherits: true;
     initial-value: 0deg;
 }
 
@@ -147,7 +147,13 @@ html::-webkit-scrollbar-thumb:hover {
     to { --asistente-angulo: 360deg; }
 }
 
-.asistente-borde {
+.asistente-borde::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    padding: inherit;
+    border-radius: inherit;
+    pointer-events: none;
     background: conic-gradient(
         from var(--asistente-angulo),
         var(--color-purple),
@@ -156,6 +162,7 @@ html::-webkit-scrollbar-thumb:hover {
         #D9DEE3,
         var(--color-purple)
     );
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
 
 @media (prefers-reduced-motion: no-preference) {
