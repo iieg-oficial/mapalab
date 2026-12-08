@@ -56,9 +56,7 @@ const MunicipioFilterButton = ({ municipioMode, onOpenChange, collapsed = false 
                         'flex items-center justify-center relative',
                         showLabel ? 'w-full px-3' : 'w-12.5',
                         'h-12.5 rounded-[30px] transition',
-                        isActive
-                            ? 'bg-[#FFF2E5] text-[#FF8300] ring ring-[#FF8300] hover:shadow-[0_6px_6px_#FF830034]'
-                            : 'bg-[#5C247234] hover:bg-[#D8DFF0] text-purple hover:shadow-[0_6px_6px_#5C247234]',
+                        'bg-[#FFF2E5] text-[#FF8300] ring ring-[#FF8300] hover:shadow-[0_6px_6px_#FF830034]',
                         'font-garet font-bold text-[13px]',
                     ].join(' ')}
                     aria-label="Vista por municipio"
