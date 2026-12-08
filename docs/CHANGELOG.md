@@ -6,6 +6,13 @@ está en [`changelog/v1.md`](changelog/v1.md).
 El formato esta basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto se adhiere a [Versionado Semantico](https://semver.org/lang/es/).
 
+## [2.12.19] - 2026-12-08
+
+### Corregido
+
+- La selección por municipio dice AMG (Área Metropolitana de Guadalajara) en lugar de ZMG, como
+  el documento de la fuente.
+
 ## [2.12.18] - 2026-12-08
 
 ### Cambiado
