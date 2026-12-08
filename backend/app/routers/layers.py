@@ -28,6 +28,8 @@ def _flatten_tree(tree: list[dict]) -> dict[str, dict]:
 
     def walk(nodes: list[dict], parent_path: list[str]) -> None:
         for node in nodes:
+            if node.get('hiddenInMenu'):
+                continue
             path = parent_path + [node['label']]
             index[node['id']] = {'node': node, 'path': path}
             children = node.get('children') or []

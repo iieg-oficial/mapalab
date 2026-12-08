@@ -137,6 +137,8 @@ def search_by_theme(theme: str, limit: int = 50) -> list[dict]:
     results: list[dict] = []
 
     def collect_leaves(node: dict) -> None:
+        if node.get('hiddenInMenu'):
+            return
         if es_capa(node):
             results.append({
                 'id': node['id'],
@@ -149,6 +151,8 @@ def search_by_theme(theme: str, limit: int = 50) -> list[dict]:
 
     def walk(nodes: list[dict]) -> None:
         for n in nodes:
+            if n.get('hiddenInMenu'):
+                continue
             claves = {normalizar(n.get('label') or ''), normalizar(n.get('id') or ''),
                       normalizar((n.get('wmsConfig') or {}).get('workspace') or '')}
             if buscado in claves:

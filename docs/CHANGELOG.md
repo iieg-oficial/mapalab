@@ -6,6 +6,18 @@ está en [`changelog/v1.md`](changelog/v1.md).
 El formato esta basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto se adhiere a [Versionado Semantico](https://semver.org/lang/es/).
 
+## [2.12.18] - 2026-12-08
+
+### Cambiado
+
+- El botón de la vista por municipio va en naranja también sin selección: relleno `#FFF2E5`,
+  contorno y texto `#FF8300`.
+
+### Corregido
+
+- La búsqueda del backend (`GET /layers/search`) y las del MCP (`search_layers`, por tema) omiten
+  las capas ocultas en el menú y todo lo que cuelga de ellas.
+
 ## [2.12.17] - 2026-12-07
 
 ### Cambiado
