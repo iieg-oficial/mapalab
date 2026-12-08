@@ -23,7 +23,7 @@ const MunicipioActiveChip = () => {
 
     if (!active || !scope?.type) return null;
 
-    const displayLabel = scope.type === SCOPE_TYPES.ZMG ? 'ZMG' : scopeLabel;
+    const displayLabel = scope.type === SCOPE_TYPES.ZMG ? 'AMG' : scopeLabel;
     const nombres = municipioContext?.nombres || [];
     const ayuda = nombres.length > 1 ? textoNombres(nombres) : 'Click para cambiar de municipio';
 
