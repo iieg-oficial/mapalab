@@ -36,6 +36,8 @@ def indice_de_capas(tree: list[dict]) -> dict[str, dict]:
 
     def walk(nodes: list[dict], parent_path: list[str]) -> None:
         for node in nodes:
+            if node.get('hiddenInMenu'):
+                continue
             path = parent_path + [node['label']]
             if es_capa(node) and node['id'] not in index:
                 index[node['id']] = {'node': node, 'path': path}
