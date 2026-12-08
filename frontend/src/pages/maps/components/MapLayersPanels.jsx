@@ -30,7 +30,7 @@ const MapLayersPanels = () => {
             variant="floating"
             position={`top-27 right-4 z-10 ${allCollapsed ? 'max-md:z-9' : 'max-md:z-[23]'}`}
             width={ANCHO_PANEL_CAPAS}
-            maxHeight="max-h-[min(calc(100vh-9.5rem),var(--asistente-alto-capas,100vh))] max-md:max-h-[calc(100dvh-10rem)]"
+            maxHeight="max-h-[calc(100vh-9.5rem)] max-md:max-h-[calc(100dvh-10rem)]"
             flexDirection="flex-col"
             contentClassName="gap-4 overflow-visible"
             noPadding={true}

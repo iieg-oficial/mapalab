@@ -8,7 +8,7 @@ import { useRotacionClicDerecho } from '@hooksMaps/useRotacionClicDerecho';
 import icoNorte from '@icons/ico_n.svg';
 import { trackNorthReset } from '@services/analyticsService';
 
-const BotonNorte = ({ getActiveMap, ancho = false }) => {
+const BotonNorte = ({ getActiveMap, ancho = false, oculto = false }) => {
     const view3d = useView3d();
     const dron = useDron();
     const imagenRef = useRef(null);
@@ -54,7 +54,7 @@ const BotonNorte = ({ getActiveMap, ancho = false }) => {
 
     return (
         <Tooltip content="Orientar al norte · clic derecho y arrastrar para girar">
-            <button type="button" onClick={orientar} className={`relative ${ancho ? 'w-24' : 'w-11'} flex justify-center p-1 cursor-pointer transition-[width] duration-300`} aria-label="Orientar al norte">
+            <button type="button" onClick={orientar} className={`relative ${ancho ? 'w-24' : 'w-11'} ${oculto ? 'hidden' : 'flex'} justify-center p-1 cursor-pointer transition-[width] duration-300`} aria-label="Orientar al norte">
                 <img ref={imagenRef} src={icoNorte} alt="" className={`${ancho ? 'h-16' : 'h-12'} w-auto transition-transform duration-200`} style={enDron ? undefined : { transform: `rotate(${grados}deg)` }} />
                 <Badge variant="pill" color="orange" text="BETA" className="absolute -top-2 right-0 text-[8px] px-1.5 pointer-events-none" />
             </button>
