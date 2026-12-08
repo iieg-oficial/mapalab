@@ -1,10 +1,12 @@
 import { useContext, useCallback, useMemo, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
+import { useObstacle } from 'biombo/react';
 import MapsContext from '@contexts/MapsContext';
 import { useActiveLayersLogic } from '../../hooks/useActiveLayersLogic';
 import { useAlwaysOnTopPinning, sortItemsWithPinnedFirst } from '../../hooks/useAlwaysOnTopPinning';
 import { useLayerCollapse } from './hooks/useLayerCollapse';
 import { useLayerSorting } from './hooks/useLayerSorting';
+import { usePublicarEspacioCapas } from './hooks/usePublicarEspacioCapas';
 import { LegendsVisibilityProvider } from './hooks/useLegendsVisibility';
 import { StatsVisibilityProvider } from './hooks/useStatsVisibility';
 import { SortableList, SortableItem } from './SortableList';
@@ -20,6 +22,7 @@ import { resolveSelectedLayerLabel } from '@pages/maps/helpers/layers/utils/laye
 import { getDefaultMapView } from '@pages/maps/helpers/defaultView';
 import { isInegiBaseMode } from '@pages/maps/helpers/basemaps';
 import BanderasPapelPicado from '@mapsComponents/DiaDeMuertos/BanderasPapelPicado';
+import { SUPERFICIE_PANEL, LADO_CAPAS_MINIMIZADO } from '@constants/panelCapas';
 
 const ActiveLayersListInner = ({ onCollapseChange }) => {
     const {
@@ -95,6 +98,9 @@ const ActiveLayersListInner = ({ onCollapseChange }) => {
         [rawUnifiedLayers, pinnedLayerIds, initialOrder]
     );
     const collapse = useLayerCollapse(unifiedLayers);
+    const obstaculoRef = useRef(null);
+    useObstacle(obstaculoRef);
+    usePublicarEspacioCapas(obstaculoRef, !collapse.isCollapsed, selectedLayerForSymbology?.id);
     useEffect(() => { onCollapseChange?.(collapse.isCollapsed); }, [collapse.isCollapsed, onCollapseChange]);
 
     const [searchOpen, setSearchOpen] = useState(false);
@@ -142,7 +148,6 @@ const ActiveLayersListInner = ({ onCollapseChange }) => {
     const isInegiMode = useMemo(() => isInegiBaseMode(effectiveActiveLayerIds), [effectiveActiveLayerIds]);
 
     const noLayers = unifiedLayers.length === 0;
-
     const activeLoopsCount = useMemo(() => {
         return Object.values(dateLoops || {}).filter(l => l?.isPlaying).length;
     }, [dateLoops]);
@@ -162,7 +167,6 @@ const ActiveLayersListInner = ({ onCollapseChange }) => {
     }, [activeLayerIds.length, isInegiMode, onToggleLayer]);
 
     const [, setSearchParams] = useSearchParams();
-
     const handleRemoveAll = useCallback(() => {
         activeLayerIds.forEach(id => {
             const childIds = getAllChildLayerIds(id);
@@ -200,11 +204,11 @@ const ActiveLayersListInner = ({ onCollapseChange }) => {
 
     if (collapse.isCollapsed) {
         return (
-            <div className={`relative w-auto flex items-center justify-end pt-1 pl-1`}>
+            <div ref={obstaculoRef} className={`relative w-auto flex items-center justify-end pt-1 pl-1`}>
                 <Tooltip content={unifiedLayers.length > 0 ? 'Expandir capas activas' : 'No hay capas activas'}>
                     <button
                         onClick={collapse.handleExpand}
-                        className="size-12.5 flex items-center justify-center bg-[#EAEFFA] rounded-full transition-colors relative hover:bg-[#F2EBFF] hover:border-[#5C2472] hover:border cursor-pointer max-md:pointer-events-auto"
+                        className={`${LADO_CAPAS_MINIMIZADO} flex items-center justify-center bg-[#EAEFFA] rounded-full transition-colors relative hover:bg-[#F2EBFF] hover:border-[#5C2472] hover:border cursor-pointer max-md:pointer-events-auto`}
                     >
                         <Icon name="capa_activa" className="size-10" />
                         <Badge visible={unifiedLayers.length > 0} count={unifiedLayers.length} className="absolute -top-1 -left-1" />
@@ -216,7 +220,7 @@ const ActiveLayersListInner = ({ onCollapseChange }) => {
     }
 
     return (
-        <div className="relative w-auto px-4.5 pt-2 pb-4.5 rounded-[10px] bg-[#F9FBFF] shadow-[0_5px_20px_#1A26641A] flex-1 min-h-0 flex flex-col max-md:pointer-events-auto">
+        <div ref={obstaculoRef} className={`relative w-auto px-4.5 pt-2 pb-4.5 ${SUPERFICIE_PANEL} flex-1 min-h-0 flex flex-col max-md:pointer-events-auto`}>
             <div className="flex items-center justify-between shrink-0">
                 <div className="flex items-center gap-3">
                     <Icon name="capa_activa" className="size-8" />
@@ -252,9 +256,8 @@ const ActiveLayersListInner = ({ onCollapseChange }) => {
                 onSearchKeyDown={handleSearchKeyDown}
                 searchInputRef={searchInputRef}
             />
-
-
             <ScrollContainer
+                data-capas-lista
                 className="flex-1 min-h-0 mx-0 px-1"
                 overlayFade
                 clickableArrows

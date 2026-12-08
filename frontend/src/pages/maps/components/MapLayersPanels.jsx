@@ -5,6 +5,7 @@ import Panel from '@components/Panel';
 import Message from '@components/Message';
 import { useSlowLoading } from '@hooks/useSlowLoading';
 import { useAreaUtil } from '@contexts/AreaUtilContext';
+import { ANCHO_PANEL_CAPAS } from '@constants/panelCapas';
 
 const SYMBOLOGY_PANEL_ENABLED = false;
 
@@ -28,8 +29,8 @@ const MapLayersPanels = () => {
         <Panel
             variant="floating"
             position={`top-27 right-4 z-10 ${allCollapsed ? 'max-md:z-9' : 'max-md:z-[23]'}`}
-            width="w-[373px] max-md:w-[calc(100vw-2rem)]"
-            maxHeight="max-h-[calc(100vh-9.5rem)] max-md:max-h-[calc(100dvh-10rem)]"
+            width={ANCHO_PANEL_CAPAS}
+            maxHeight="max-h-[min(calc(100vh-9.5rem),var(--asistente-alto-capas,100vh))] max-md:max-h-[calc(100dvh-10rem)]"
             flexDirection="flex-col"
             contentClassName="gap-4 overflow-visible"
             noPadding={true}

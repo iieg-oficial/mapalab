@@ -16,6 +16,8 @@ import MapControls from './components/MapControls';
 import MeasurementTools from './components/MeasurementTools/ToolsPanel';
 import ScaleLineControl from './components/ScaleLineControl';
 import MapAttribution from './components/MapAttribution';
+import AsistenteFlotante from './components/AsistenteFlotante';
+import { BiomboProvider } from 'biombo/react';
 import LayerNotices from './components/LayerNotices/LayerNotices';
 import { useInitializeFromUrl } from './hooks/useInitializeFromUrl';
 import { useSessionPersistence } from './hooks/useSessionPersistence';
@@ -84,26 +86,29 @@ const Maps = () => {
                                             <p className="sr-only">
                                     Herramienta oficial del Instituto de Información Estadística y Geográfica de Jalisco (IIEG) para visualizar el mapa de Jalisco con capas temáticas: temperatura, precipitación, recursos naturales, eventos, infraestructura y datos estadísticos del estado.
                                             </p>
-                                            <div className="relative w-full h-dvh">
-                                                <MapSider />
-                                                <OcultoEnDronMovil><MapToolsPanel /></OcultoEnDronMovil>
-                                                <MunicipioActiveChip />
-                                                <OcultoEnDronMovil><MapLayersPanels /></OcultoEnDronMovil>
-                                                <LayerDetailModal />
-                                                <NumeraliaPanel />
-                                                <InfoBox />
-                                                <MapAttribution />
-                                                <MapControls conMinimapa />
-                                                <MapaPrincipal isComparing={isComparing} />
-                                                {isComparing && <SwipeSlotControls />}
-                                                <LayerNotices />
-                                                <AvisoCapasPrivadas />
-                                                <ResaltadoDeCapas />
-                                                <DockPills />
-                                                <TablaAtributos />
-                                                <LluviaCempasuchil />
-                                                <MapaBaseOscuro />
-                                            </div>
+                                            <BiomboProvider listenEscape={false} cycleKey={false}>
+                                                <div className="relative w-full h-dvh">
+                                                    <MapSider />
+                                                    <OcultoEnDronMovil><MapToolsPanel /></OcultoEnDronMovil>
+                                                    <MunicipioActiveChip />
+                                                    <OcultoEnDronMovil><MapLayersPanels /></OcultoEnDronMovil>
+                                                    <LayerDetailModal />
+                                                    <NumeraliaPanel />
+                                                    <InfoBox />
+                                                    <MapAttribution />
+                                                    <AsistenteFlotante />
+                                                    <MapControls conMinimapa />
+                                                    <MapaPrincipal isComparing={isComparing} />
+                                                    {isComparing && <SwipeSlotControls />}
+                                                    <LayerNotices />
+                                                    <AvisoCapasPrivadas />
+                                                    <ResaltadoDeCapas />
+                                                    <DockPills />
+                                                    <TablaAtributos />
+                                                    <LluviaCempasuchil />
+                                                    <MapaBaseOscuro />
+                                                </div>
+                                            </BiomboProvider>
                                         </GrabacionDronProvider>
                                     </CaminarProvider>
                                 </DronProvider>
