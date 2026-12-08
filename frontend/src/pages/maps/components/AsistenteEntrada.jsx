@@ -9,7 +9,7 @@ const IconoEnviar = () => (
 );
 
 const AsistenteEntrada = ({ texto, onTexto, onEnviar, ocupado, inputRef, className = '', style }) => {
-    const { ref, encima, hoverProps } = useBordeAsistente();
+    const { ref, hoverProps } = useBordeAsistente(ocupado);
     const puedeEnviar = texto.trim().length >= 2 && !ocupado;
 
     const enviar = (e) => {
@@ -22,7 +22,6 @@ const AsistenteEntrada = ({ texto, onTexto, onEnviar, ocupado, inputRef, classNa
             ref={ref}
             data-asistente-entrada
             onSubmit={enviar}
-            data-quieto={!ocupado && !encima ? '' : undefined}
             style={style}
             className={`asistente-borde rounded-full p-0.5 shadow-[0_2px_8px_rgba(0,0,0,0.15)] overflow-hidden ${className}`}
             {...hoverProps}

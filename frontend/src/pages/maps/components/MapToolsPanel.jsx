@@ -13,6 +13,7 @@ import { useMediaQuery } from '@hooks/useMediaQuery';
 import { useIsMobile } from '@hooks/useIsMobile';
 import { useSider } from '@contexts/SiderContext';
 import { useAreaUtil } from '@contexts/AreaUtilContext';
+import { useZenMode } from './ZenMode';
 import {
     leerPreferenciaCompacta,
     guardarPreferenciaCompacta,
@@ -36,8 +37,9 @@ const MapToolsPanel = () => {
     const esCompacto = useMediaQuery(TOOLS_COMPACT_MEDIA_QUERY);
     const isMobile = useIsMobile();
     const { acoplado } = useAreaUtil();
+    const enZen = !!useZenMode()?.isZenMode;
 
-    const isCollapsed = resolveToolsCollapsed({ isMobile, esCompacto, preferencia });
+    const isCollapsed = enZen || resolveToolsCollapsed({ isMobile, esCompacto, preferencia });
 
     useEffect(() => {
         if (!acoplado) return;
@@ -75,7 +77,7 @@ const MapToolsPanel = () => {
                 {loadedShareId && (
                     <ShareActiveChip loadedShareId={loadedShareId} isDirty={isDirty} onRestaurado={reset} />
                 )}
-                <div className="hidden md:flex shrink-0 -mr-5 mt-2.5 z-12 relative">
+                <div className={`hidden ${enZen ? '' : 'md:flex'} shrink-0 -mr-5 mt-2.5 z-12 relative`}>
                     <FloatingIconButton
                         iconKey={collapseIconKey}
                         tooltip={collapseTooltip}

@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-const RAPIDEZ_ENCIMA = 4;
+const RAPIDEZ_ACTIVO = 4;
 const SUAVIZADO = 0.12;
 
 const animacionBorde = (nodo) => nodo?.getAnimations?.().find(a => a.animationName === 'asistente-giro');
 
-export const useBordeAsistente = () => {
+export const useBordeAsistente = (forzado = false) => {
     const ref = useRef(null);
     const cuadroRef = useRef(0);
     const [encima, setEncima] = useState(false);
+    const [enfocado, setEnfocado] = useState(false);
+    const rapido = encima || enfocado || forzado;
 
     const acelerar = useCallback((objetivo) => {
         cancelAnimationFrame(cuadroRef.current);
@@ -23,17 +25,22 @@ export const useBordeAsistente = () => {
         cuadroRef.current = requestAnimationFrame(paso);
     }, []);
 
+    useEffect(() => {
+        acelerar(rapido ? RAPIDEZ_ACTIVO : 1);
+    }, [rapido, acelerar]);
+
     useEffect(() => () => cancelAnimationFrame(cuadroRef.current), []);
 
-    const alEntrar = useCallback(() => {
-        setEncima(true);
-        acelerar(RAPIDEZ_ENCIMA);
-    }, [acelerar]);
+    const alEntrar = useCallback(() => setEncima(true), []);
+    const alSalir = useCallback(() => setEncima(false), []);
+    const alEnfocar = useCallback(() => setEnfocado(true), []);
+    const alDesenfocar = useCallback((e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setEnfocado(false);
+    }, []);
 
-    const alSalir = useCallback(() => {
-        setEncima(false);
-        acelerar(1);
-    }, [acelerar]);
-
-    return { ref, encima, hoverProps: { onPointerEnter: alEntrar, onPointerLeave: alSalir } };
+    return {
+        ref,
+        rapido,
+        hoverProps: { onPointerEnter: alEntrar, onPointerLeave: alSalir, onFocus: alEnfocar, onBlur: alDesenfocar },
+    };
 };

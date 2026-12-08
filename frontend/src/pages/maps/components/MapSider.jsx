@@ -118,10 +118,10 @@ const MapSider = ({ className = '' }) => {
         if (treatAsMobile && isOpen && openMenusCount === 0) closeSider();
     });
 
-    const width = treatAsMobile ? (isOpen ? expandedWidth : mobileWidth) : (isHovered ? expandedWidth : collapsedWidth);
     const isExpanded = treatAsMobile
         ? isOpen
         : (lockMode === 'expanded' ? true : isHovered);
+    const width = treatAsMobile ? (isOpen ? expandedWidth : mobileWidth) : (isExpanded ? expandedWidth : collapsedWidth);
 
     const handleToggleTools = useCallback(() => {
         if (!areMeasurementToolsVisible) trackMeasurementPanelOpen();

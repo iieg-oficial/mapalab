@@ -156,16 +156,15 @@ html::-webkit-scrollbar-thumb:hover {
         #D9DEE3,
         var(--color-purple)
     );
-    animation: asistente-giro 6s linear infinite;
 }
 
-.asistente-borde[data-quieto] {
-    animation-play-state: paused;
-}
-
-@media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: no-preference) {
     .asistente-borde {
-        animation: none;
+        animation: asistente-giro 8s linear infinite;
+    }
+
+    .asistente-borde[data-quieto] {
+        animation-play-state: paused;
     }
 }
 

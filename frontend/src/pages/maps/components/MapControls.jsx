@@ -21,6 +21,7 @@ import { useMiUbicacion } from '@hooksMaps/useMiUbicacion';
 import MinimapaEscritorio from './Minimapa/MinimapaEscritorio';
 import MinimapaMovil from './Minimapa/MinimapaMovil';
 import { useIsMobile } from '@hooks/useIsMobile';
+import { useZenMode } from './ZenMode';
 
 
 const MapControls = ({ hideLocate = false, hideEncuadrar = false, conMinimapa = false }) => {
@@ -34,6 +35,8 @@ const MapControls = ({ hideLocate = false, hideEncuadrar = false, conMinimapa = 
     const view3d = useView3d();
     const dron = useDron();
     const isNonProd = useIsNonProd();
+    const enZen = !!useZenMode()?.isZenMode;
+    const minimapa = conMinimapa && isNonProd && !enZen;
     const soloPastilla = dron.activo && isMobile;
     const view3dTitle = !view3d.available
         ? 'Tu navegador no tiene WebGL2, necesario para la vista 3D'
@@ -103,9 +106,9 @@ const MapControls = ({ hideLocate = false, hideEncuadrar = false, conMinimapa = 
                 bottom: soloPastilla ? `calc(15.5rem + ${margenes.bottom}px)` : `calc(3.75rem + ${margenes.bottom}px)`,
             }}
         >
-            {isNonProd && <BotonNorte getActiveMap={getActiveMap} ancho={view3d.active && !soloPastilla} />}
+            {isNonProd && <BotonNorte getActiveMap={getActiveMap} ancho={view3d.active && !soloPastilla} oculto={enZen} />}
             {soloPastilla && <Map3DBar />}
-            {conMinimapa && isNonProd && pantallaChica && !view3d.active && !soloPastilla && <MinimapaMovil />}
+            {minimapa && pantallaChica && !view3d.active && !soloPastilla && <MinimapaMovil />}
             <div className={`relative flex flex-col justify-center items-center rounded-[20px] bg-white shadow-[0_5px_20px_#1A26641A] ${soloPastilla ? 'hidden' : ''}`}>
                 <button
                     onClick={handleZoomIn}
@@ -199,7 +202,7 @@ const MapControls = ({ hideLocate = false, hideEncuadrar = false, conMinimapa = 
                         <Map3DBar />
                     </div>
                 )}
-                {conMinimapa && isNonProd && !pantallaChica && <MinimapaEscritorio />}
+                {minimapa && !pantallaChica && <MinimapaEscritorio />}
             </div>
         </div>
     );
