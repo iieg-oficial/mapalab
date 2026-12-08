@@ -8,7 +8,7 @@ export const IconoAsistente = ({ className = 'size-5' }) => (
     </svg>
 );
 
-const AsistenteBoton = ({ sizeClass = 'size-6', placement = 'right' }) => {
+const AsistenteBoton = ({ sizeClass = 'size-5', placement = 'right' }) => {
     const { habilitado, abierto, alternar } = useAsistenteAbierto();
     const { ref, hoverProps } = useBordeAsistente();
 
@@ -28,7 +28,7 @@ const AsistenteBoton = ({ sizeClass = 'size-6', placement = 'right' }) => {
                 {...hoverProps}
             >
                 <span className="size-full rounded-full bg-white flex items-center justify-center text-[#5C2472]">
-                    <IconoAsistente className="size-3.5" />
+                    <IconoAsistente className="size-3" />
                 </span>
             </button>
         </Tooltip>

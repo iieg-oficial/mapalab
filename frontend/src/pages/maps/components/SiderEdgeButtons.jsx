@@ -8,7 +8,7 @@ const SiderEdgeButtons = ({ layout, isMobile, lockMode, isExpanded, onToggle, on
     if (isMobile) {
         return (
             <div data-sider-nohover className="absolute right-0 bottom-0 translate-x-3 translate-y-1/2 z-10 flex items-center gap-1">
-                <AsistenteBoton sizeClass="size-7" placement="bottom" />
+                <AsistenteBoton sizeClass="size-6" placement="bottom" />
                 {funEvento && <EventoFunButton evento={funEvento} sizeClass="size-6" iconSize={14} avisoPlacement="bottom" />}
                 <BotonDiaDeMuertos sizeClass="size-7" avisoPlacement="bottom" />
                 <SesionBoton sizeClass="size-6" placement="bottom-end" />
