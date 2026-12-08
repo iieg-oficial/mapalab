@@ -1,5 +1,6 @@
 import DetachStatsButton from '@mapsComponents/LayerDetailModal/components/DetachStatsButton';
 import StatCard from '@mapsComponents/LayerDetailModal/components/StatCard';
+import PieNumeralia from '@mapsComponents/LayerDetailModal/components/PieNumeralia';
 import { useNumeraliaPanel } from '@contexts/NumeraliaPanelContext';
 import { useStatsVisibility } from './hooks/useStatsVisibility';
 
@@ -28,6 +29,7 @@ const LayerStatsInline = ({ metadata, layerId }) => {
                     <StatCard key={index} label={stat.nombre} value={stat.valor} simbolo={stat.simbolo} size="compact" receta={stat.receta} lado="izquierda" />
                 ))}
             </div>
+            <PieNumeralia texto={metadata?.nombre_pie_numeralia} compacto />
         </div>
     );
 };
