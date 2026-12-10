@@ -1,3 +1,4 @@
+import hashlib
 import json
 import re
 from typing import Any, AsyncIterator, Optional
@@ -6,6 +7,7 @@ import httpx
 
 from app.config import settings
 from app.services import asistente_guardia as guardia
+from app.utils.logger import Logger
 
 MAX_PASOS = 8
 TIMEOUT_OLLAMA_S = 120.0
@@ -31,7 +33,13 @@ ETIQUETAS = {
 }
 
 _SHARE_ID = re.compile(r'[?&]s=([A-Za-z0-9_-]+)')
+_LLAMADA_EN_TEXTO = re.compile(r'<tool_call>|<function=')
+STATS_OLLAMA = ('prompt_eval_count', 'prompt_eval_duration', 'eval_count', 'eval_duration', 'load_duration', 'total_duration', 'done_reason')
 _herramientas: Optional[list[dict]] = None
+
+
+def huella_instrucciones() -> str:
+    return hashlib.sha256(INSTRUCCIONES.encode()).hexdigest()[:12]
 
 
 def disponible() -> bool:
@@ -76,10 +84,36 @@ async def _llamar_tool(cliente: httpx.AsyncClient, nombre: str, argumentos: dict
         return f'Error de la tool: {type(exc).__name__}', True
     resultado = datos.get('result') or {}
     texto = ''.join(c.get('text', '') for c in resultado.get('content', []))
-    return texto[:MAX_RESULTADO], bool(resultado.get('isError'))
+    return texto, bool(resultado.get('isError'))
 
 
-async def _chat(cliente: httpx.AsyncClient, mensajes: list[dict], tools: list[dict]) -> dict:
+def _json_valido(texto: str) -> bool:
+    try:
+        json.loads(texto)
+    except ValueError:
+        return False
+    return True
+
+
+def _medida_vuelta(vuelta: int, datos: dict, mensaje: dict) -> dict:
+    medida = {'tipo': 'vuelta', 'vuelta': vuelta, **{k: datos.get(k) for k in STATS_OLLAMA}}
+    medida['tool_calls'] = [c['function']['name'] for c in mensaje.get('tool_calls') or []]
+    medida['llamada_en_texto'] = bool(_LLAMADA_EN_TEXTO.search(mensaje.get('content') or ''))
+    pares = ' '.join(f'{k}={v}' for k, v in medida.items() if k not in ('tipo', 'tool_calls'))
+    Logger.info(f"asistente.vuelta {pares} tools={','.join(medida['tool_calls'])}")
+    return medida
+
+
+def _medida_tool(nombre: str, argumentos: dict, completo: str, fallo: bool) -> dict:
+    medida = {
+        'tipo': 'tool', 'tool': nombre, 'argumentos': argumentos, 'caracteres': len(completo),
+        'recortado': len(completo) > MAX_RESULTADO, 'json_valido': _json_valido(completo[:MAX_RESULTADO]), 'error': fallo,
+    }
+    Logger.info(f"asistente.tool tool={nombre} caracteres={medida['caracteres']} recortado={medida['recortado']} json_valido={medida['json_valido']} error={fallo}")
+    return medida
+
+
+async def _chat(cliente: httpx.AsyncClient, mensajes: list[dict], tools: list[dict], opciones: Optional[dict] = None) -> dict:
     cuerpo = {
         'model': settings.ASISTENTE_MODELO,
         'messages': mensajes,
@@ -87,11 +121,11 @@ async def _chat(cliente: httpx.AsyncClient, mensajes: list[dict], tools: list[di
         'stream': False,
         'think': False,
         'keep_alive': '30m',
-        'options': {'num_ctx': 8192, 'temperature': 0.2},
+        'options': {'num_ctx': 8192, 'temperature': 0.2, **(opciones or {})},
     }
     respuesta = await cliente.post(f'{settings.ASISTENTE_OLLAMA_URL.rstrip("/")}/api/chat', json=cuerpo, timeout=TIMEOUT_OLLAMA_S)
     respuesta.raise_for_status()
-    return respuesta.json()['message']
+    return respuesta.json()
 
 
 def _claves_de(texto: str) -> dict[str, str]:
@@ -143,20 +177,24 @@ def _respuesta_temas(texto: str) -> Optional[str]:
     return None
 
 
-async def responder(pregunta: str) -> AsyncIterator[str]:
+async def responder(pregunta: str, opciones: Optional[dict] = None, metricas: Optional[list[dict]] = None) -> AsyncIterator[str]:
+    medidas = metricas if metricas is not None else []
     mensajes: list[dict] = [{'role': 'user', 'content': f'{INSTRUCCIONES}\n\n{pregunta}'}]
     evidencia, hubo_mapa, reintentado = [pregunta], False, False
     claves: dict[str, str] = {}
     async with httpx.AsyncClient() as cliente:
         try:
             tools = await _tools_ollama(cliente)
-            for _ in range(MAX_PASOS + 1):
-                mensaje = await _chat(cliente, mensajes, tools)
+            for vuelta in range(MAX_PASOS + 1):
+                datos = await _chat(cliente, mensajes, tools, opciones)
+                mensaje = datos['message']
+                medidas.append(_medida_vuelta(vuelta, datos, mensaje))
                 mensajes.append(mensaje)
                 llamadas = mensaje.get('tool_calls') or []
                 if not llamadas:
                     texto = guardia.limpiar(mensaje.get('content') or '')
                     falla = guardia.problema(texto, '\n'.join(evidencia), hubo_mapa)
+                    medidas.append({'tipo': 'guardia', 'falla': falla, 'reintentado': reintentado})
                     if falla and not reintentado:
                         reintentado = True
                         mensajes.append({'role': 'user', 'content': guardia.RECORDATORIOS[falla]})
@@ -168,7 +206,9 @@ async def responder(pregunta: str) -> AsyncIterator[str]:
                     funcion = llamada['function']
                     nombre, argumentos = funcion['name'], funcion.get('arguments') or {}
                     yield _evento('paso', tool=nombre, etiqueta=ETIQUETAS.get(nombre, nombre), estado='inicio')
-                    texto, fallo = await _llamar_tool(cliente, nombre, argumentos)
+                    completo, fallo = await _llamar_tool(cliente, nombre, argumentos)
+                    medidas.append(_medida_tool(nombre, argumentos, completo, fallo))
+                    texto = completo[:MAX_RESULTADO]
                     yield _evento('paso', tool=nombre, etiqueta=ETIQUETAS.get(nombre, nombre), estado='error' if fallo else 'fin')
                     directa = None if fallo or nombre != 'temas' else _respuesta_temas(texto)
                     if directa:

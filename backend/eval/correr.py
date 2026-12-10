@@ -1,0 +1,164 @@
+import argparse
+import asyncio
+import json
+import re
+import statistics
+import time
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Optional
+
+import httpx
+import yaml
+
+from app.config import settings
+from app.services import asistente
+
+ACCIONES = {'crear_mapa', 'cifras', 'comparar'}
+_PREGUNTA_FINAL = re.compile(r'\?\s*$|\b(?:si quieres|¿quieres|puedo (?:crear|armar|preparar|mostrar))', re.IGNORECASE)
+_CODIGO = re.compile(r'```')
+
+
+async def _modelo() -> dict:
+    async with httpx.AsyncClient() as cliente:
+        tags = (await cliente.get(f'{settings.ASISTENTE_OLLAMA_URL.rstrip("/")}/api/tags', timeout=30)).json()
+    modelo = next((m for m in tags.get('models', []) if m['name'] == settings.ASISTENTE_MODELO), {})
+    return {'nombre': settings.ASISTENTE_MODELO, 'digest': (modelo.get('digest') or '')[:12]}
+
+
+async def _turno(pregunta: str, opciones: dict) -> dict:
+    metricas: list[dict] = []
+    eventos: list[dict] = []
+    inicio = time.perf_counter()
+    async for linea in asistente.responder(pregunta, opciones=opciones, metricas=metricas):
+        eventos.append(json.loads(linea))
+    return {'pregunta': pregunta, 'segundos': round(time.perf_counter() - inicio, 2), 'eventos': eventos, 'metricas': metricas}
+
+
+def _capas_de(argumentos: dict) -> list[str]:
+    capas = argumentos.get('capas') or argumentos.get('capa') or []
+    return [capas] if isinstance(capas, str) else list(capas)
+
+
+def _municipio_ok(argumentos: dict, esperados: list[str]) -> bool:
+    valor = str(argumentos.get('municipio') or '').lower()
+    return any(e.lower() in valor or valor in e.lower() for e in esperados) if valor else False
+
+
+def _calificar(turno: dict, esperado: dict) -> dict:
+    tools = [m for m in turno['metricas'] if m['tipo'] == 'tool']
+    vueltas = [m for m in turno['metricas'] if m['tipo'] == 'vuelta']
+    nombres = [t['tool'] for t in tools]
+    texto = ''.join(e.get('contenido', '') for e in turno['eventos'] if e['tipo'] == 'texto')
+    tool_esperada = esperado.get('tool')
+    if tool_esperada is None:
+        tool_ok = not ACCIONES.intersection(nombres)
+        llamada = None
+    else:
+        opciones_tool = tool_esperada if isinstance(tool_esperada, list) else [tool_esperada]
+        llamada = next((t for t in tools if t['tool'] in opciones_tool), None)
+        tool_ok = llamada is not None
+    args_ok: Optional[bool] = None
+    if llamada and esperado.get('capas'):
+        args_ok = bool(set(_capas_de(llamada['argumentos'])) & set(esperado['capas']))
+        if esperado.get('municipio'):
+            args_ok = args_ok and _municipio_ok(llamada['argumentos'], esperado['municipio'])
+        if esperado.get('years'):
+            args_ok = args_ok and sorted(str(llamada['argumentos'].get(k)) for k in ('year_a', 'year_b')) == sorted(esperado['years'])
+    prompts = [v.get('prompt_eval_count') or 0 for v in vueltas]
+    return {
+        'tool_ok': tool_ok,
+        'args_ok': args_ok,
+        'tools': [f"{t['tool']}({json.dumps(t['argumentos'], ensure_ascii=False)})" for t in tools],
+        'vueltas': len(vueltas),
+        'segundos': turno['segundos'],
+        'pregunto': bool(_PREGUNTA_FINAL.search(texto.strip())) and 'mapa' not in {e['tipo'] for e in turno['eventos']},
+        'hubo_mapa': any(e['tipo'] == 'mapa' for e in turno['eventos']),
+        'shares': [e['id'] for e in turno['eventos'] if e['tipo'] == 'mapa'],
+        'codigo': bool(_CODIGO.search(texto)),
+        'error': next((e['mensaje'] for e in turno['eventos'] if e['tipo'] == 'error'), None),
+        'llamada_en_texto': any(v['llamada_en_texto'] for v in vueltas),
+        'done_length': any(v.get('done_reason') == 'length' for v in vueltas),
+        'guardia': [g['falla'] for g in turno['metricas'] if g['tipo'] == 'guardia' and g['falla']],
+        'tool_recortada': [t['tool'] for t in tools if t['recortado']],
+        'tool_mayor': max((t['caracteres'] for t in tools), default=0),
+        'prompt_max': max(prompts, default=0),
+        'prompt_total': sum(prompts),
+        'eval_total': sum(v.get('eval_count') or 0 for v in vueltas),
+        'prompt_ms': round(sum(v.get('prompt_eval_duration') or 0 for v in vueltas) / 1e6),
+        'eval_ms': round(sum(v.get('eval_duration') or 0 for v in vueltas) / 1e6),
+        'load_ms': round(sum(v.get('load_duration') or 0 for v in vueltas) / 1e6),
+        'por_vuelta': [{k: v.get(k) for k in ('prompt_eval_count', 'prompt_eval_duration', 'eval_count', 'eval_duration', 'load_duration')} for v in vueltas],
+        'texto': texto,
+    }
+
+
+def _percentil(valores: list[float], p: float) -> float:
+    if not valores:
+        return 0.0
+    ordenados = sorted(valores)
+    return ordenados[min(len(ordenados) - 1, round(p * (len(ordenados) - 1)))]
+
+
+def _resumen(resultados: list[dict]) -> dict[str, Any]:
+    segundos = [r['segundos'] for r in resultados]
+    con_args = [r for r in resultados if r['args_ok'] is not None]
+    return {
+        'preguntas': len(resultados),
+        'tool_ok_pct': round(100 * sum(r['tool_ok'] for r in resultados) / len(resultados)),
+        'args_ok_pct': round(100 * sum(r['args_ok'] for r in con_args) / len(con_args)) if con_args else None,
+        'pregunto_pct': round(100 * sum(r['pregunto'] for r in resultados) / len(resultados)),
+        'vueltas_prom': round(statistics.mean(r['vueltas'] for r in resultados), 2),
+        'p50_s': _percentil(segundos, 0.5),
+        'p95_s': _percentil(segundos, 0.95),
+        'prompt_max': max(r['prompt_max'] for r in resultados),
+        'tokens_prom': round(statistics.mean(r['prompt_total'] + r['eval_total'] for r in resultados)),
+        'llamada_en_texto': sum(r['llamada_en_texto'] for r in resultados),
+        'done_length': sum(r['done_length'] for r in resultados),
+        'tool_recortada': sum(bool(r['tool_recortada']) for r in resultados),
+        'shares': [s for r in resultados for s in r['shares']],
+    }
+
+
+def _tabla(resultados: list[dict]) -> str:
+    filas = ['| id | tool | args | vueltas | s | preguntó | prompt máx | tools |', '|---|---|---|---|---|---|---|---|']
+    for r in resultados:
+        marca = {True: '✅', False: '❌', None: '—'}
+        filas.append(f"| {r['id']} | {marca[r['tool_ok']]} | {marca[r['args_ok']]} | {r['vueltas']} | {r['segundos']} | {'sí' if r['pregunto'] else 'no'} | {r['prompt_max']} | {'; '.join(r['tools']) or '—'} |")
+    return '\n'.join(filas)
+
+
+async def correr(archivo: Path, salida: Path, solo: Optional[str]) -> None:
+    datos = yaml.safe_load(archivo.read_text(encoding='utf-8'))
+    opciones = datos['opciones']
+    resultados = []
+    for caso in datos['preguntas']:
+        if solo and caso['id'] != solo:
+            continue
+        turnos = [await _turno(p, opciones) for p in caso['turnos']]
+        resultado = {'id': caso['id'], 'categoria': caso['categoria'], **_calificar(turnos[-1], caso['esperado'])}
+        resultado['turnos_previos'] = [_calificar(t, {'tool': None})['tools'] for t in turnos[:-1]]
+        resultados.append(resultado)
+        print(json.dumps({k: resultado[k] for k in ('id', 'tool_ok', 'args_ok', 'vueltas', 'segundos', 'tools')}, ensure_ascii=False), flush=True)
+    reporte = {
+        'fecha': datetime.now().isoformat(timespec='seconds'),
+        'modelo': await _modelo(),
+        'opciones': opciones,
+        'instrucciones': asistente.huella_instrucciones(),
+        'resumen': _resumen(resultados),
+        'resultados': resultados,
+    }
+    salida.mkdir(parents=True, exist_ok=True)
+    nombre = datetime.now().strftime('%Y%m%d-%H%M%S')
+    (salida / f'{nombre}.json').write_text(json.dumps(reporte, ensure_ascii=False, indent=2), encoding='utf-8')
+    (salida / f'{nombre}.md').write_text(f"{json.dumps(reporte['resumen'], ensure_ascii=False)}\n\n{_tabla(resultados)}\n", encoding='utf-8')
+    print(json.dumps(reporte['resumen'], ensure_ascii=False))
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--preguntas', type=Path, default=Path(__file__).with_name('preguntas.yaml'))
+    parser.add_argument('--salida', type=Path, default=Path('/tmp/eval'))
+    parser.add_argument('--solo')
+    args = parser.parse_args()
+    asyncio.run(correr(args.preguntas, args.salida, args.solo))

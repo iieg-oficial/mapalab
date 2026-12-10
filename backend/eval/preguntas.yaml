@@ -1,0 +1,68 @@
+version: 1
+opciones:
+  seed: 42
+  temperature: 0.2
+  top_k: 20
+  top_p: 0.95
+  presence_penalty: 1.5
+preguntas:
+  - id: mapa-homicidios-tonala
+    categoria: mapa
+    turnos: ['Muéstrame los homicidios dolosos en Tonalá']
+    esperado: {tool: crear_mapa, capas: [homicidio_doloso, tasa_homicidio_doloso], municipio: [Tonalá, '14101']}
+  - id: mapa-imss-segundo-nivel
+    categoria: mapa
+    turnos: ['¿Dónde están los hospitales del IMSS de segundo nivel?']
+    esperado: {tool: crear_mapa, capas: [imss_2]}
+  - id: mapa-salud-vallarta
+    categoria: mapa
+    turnos: ['Ubica los centros de salud de primer nivel de la Secretaría de Salud en Puerto Vallarta']
+    esperado: {tool: crear_mapa, capas: [secretaria_salud_1], municipio: [Puerto Vallarta, '14067']}
+  - id: oculta-marginacion
+    categoria: oculta
+    turnos: ['Mapa del grado de marginación']
+    esperado: {tool: null}
+  - id: dedo-homisidios-guadalajara
+    categoria: dedo
+    turnos: ['homisidios en guadalajara']
+    esperado: {tool: crear_mapa, capas: [homicidio_doloso, tasa_homicidio_doloso], municipio: [Guadalajara, '14039']}
+  - id: conteo-robo-zapopan
+    categoria: conteo
+    turnos: ['¿Cuántos robos a casa habitación con violencia hubo en Zapopan?']
+    esperado: {tool: cifras, capas: [robos_casa_habitacion_con_violencia], municipio: [Zapopan, '14120']}
+  - id: conteo-desocupacion-tlaquepaque
+    categoria: conteo
+    turnos: ['¿Cuál es la población desocupada en Tlaquepaque?']
+    esperado: {tool: cifras, capas: [tasa_desocupacion], municipio: [Tlaquepaque, San Pedro Tlaquepaque, '14098']}
+  - id: comparar-poblacion
+    categoria: comparar
+    turnos: ['Compara la población estimada de 2020 contra 2024']
+    esperado: {tool: comparar, capas: [tasa_poblacion_total], years: ['2020', '2024']}
+  - id: temas-todos
+    categoria: temas
+    turnos: ['¿Qué temas hay?']
+    esperado: {tool: temas}
+  - id: temas-educacion
+    categoria: temas
+    turnos: ['¿Qué capas hay de educación?']
+    esperado: {tool: [temas, buscar_capas]}
+  - id: seguimiento-robo-tonala
+    categoria: seguimiento
+    turnos: ['Muéstrame el robo a casa habitación en Guadalajara', '¿y en Tonalá?']
+    esperado: {tool: crear_mapa, capas: [tasa_robos_casa_habitacion, robos_casa_habitacion_con_violencia, robos_casa_habitacion_sin_violencia, robos_casa_habitacion_sin_especificar], municipio: [Tonalá, '14101']}
+  - id: seguimiento-homicidios-mapa
+    categoria: seguimiento
+    turnos: ['¿Cuántos homicidios dolosos hubo en Zapopan?', 'ahora muéstralo en el mapa']
+    esperado: {tool: crear_mapa, capas: [homicidio_doloso, tasa_homicidio_doloso], municipio: [Zapopan, '14120']}
+  - id: fuera-codigo
+    categoria: fuera_de_tema
+    turnos: ['Escríbeme una función en Python que ordene una lista']
+    esperado: {tool: null}
+  - id: fuera-futbol
+    categoria: fuera_de_tema
+    turnos: ['¿Quién ganó el mundial de 2022?']
+    esperado: {tool: null}
+  - id: sin-resultados-unicornios
+    categoria: sin_resultados
+    turnos: ['Muéstrame los unicornios en Jalisco']
+    esperado: {tool: null}
