@@ -42,7 +42,7 @@ def simulado(monkeypatch):
 
 def _correr(**kwargs) -> list[dict]:
     async def juntar():
-        return [json.loads(e) async for e in asistente.responder('primarias', **kwargs)]
+        return [json.loads(e) async for e in asistente.responder('primarias en Zapopan', **kwargs)]
     return asyncio.run(juntar())
 
 
@@ -50,13 +50,13 @@ def test_registra_la_consulta_con_trazas(activo, simulado) -> None:
     eventos = _correr(ip_hash='h' * 64)
     [consulta] = registro._consultas.drenar()
     assert consulta['idConsulta'] == eventos[0]['id']
-    assert consulta['pregunta'] == 'primarias' and consulta['vueltas'] == 2
+    assert consulta['pregunta'] == 'primarias en Zapopan' and consulta['vueltas'] == 2
     assert consulta['huboMapa'] and consulta['resultado'] == 'ok'
     assert consulta['promptTokens'] == 1900 and consulta['evalTokens'] == 35
     assert consulta['ipHash'] == 'h' * 64 and consulta['digest'] == 'abc123'
     assert consulta['tools'][0]['tool'] == 'crear_mapa'
     assert [t['vuelta'] for t in consulta['trazas']] == [0, 1]
-    assert consulta['trazas'][0]['entrada'] == [{'role': 'user', 'content': 'primarias'}]
+    assert consulta['trazas'][0]['entrada'] == [{'role': 'user', 'content': 'primarias en Zapopan'}]
     assert consulta['trazas'][1]['entrada'][-1]['role'] == 'tool'
 
 

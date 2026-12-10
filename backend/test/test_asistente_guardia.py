@@ -44,7 +44,8 @@ def test_limpiar_no_toca_un_texto_sin_url() -> None:
 
 
 def test_hay_respaldo_para_cada_problema() -> None:
-    assert set(RESPALDOS) == set(RECORDATORIOS) == {'relleno', 'cifra', 'mapa', 'pregunta'}
+    assert set(RECORDATORIOS) == {'relleno', 'cifra', 'mapa', 'pregunta'}
+    assert set(RESPALDOS) == set(RECORDATORIOS) | {'codigo', 'llamada', 'sin_base'}
     assert RESPALDOS['pregunta'] is None
 
 
@@ -113,3 +114,7 @@ def test_empezar_con_mapa_de_sin_mapa_es_problema() -> None:
 
 def test_decir_que_no_encontro_y_preguntar_pasa() -> None:
     assert problema('No encontré una capa de marginación. ¿Te refieres a otra?', '', hubo_mapa=False, hubo_capas=True) is None
+
+
+def test_prometer_un_mapa_con_un_año_inventado_pide_el_mapa_y_no_contar() -> None:
+    assert problema('Mapa de Homicidio doloso en Tonalá, 2019.', '', hubo_mapa=False) == 'mapa'

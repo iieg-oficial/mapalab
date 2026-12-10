@@ -79,7 +79,7 @@ def test_responder_emite_id_consulta_lo_manda_al_mcp_y_registra(ventana, monkeyp
     monkeypatch.setattr(asistente, '_tools_ollama', tools)
 
     async def juntar():
-        return [json.loads(e) async for e in asistente.responder('hola')]
+        return [json.loads(e) async for e in asistente.responder('hola, ¿qué temas hay?')]
 
     eventos = asyncio.run(juntar())
     assert eventos[0]['tipo'] == 'consulta' and len(eventos[0]['id']) == 16

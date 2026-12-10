@@ -1,6 +1,5 @@
 import hashlib
 import json
-import re
 import time
 import uuid
 from typing import Any, AsyncIterator, Optional
@@ -8,7 +7,9 @@ from typing import Any, AsyncIterator, Optional
 import httpx
 
 from app.config import settings
+from app.services import asistente_alcance as alcance
 from app.services import asistente_guardia as guardia
+from app.services.asistente_mcp import _llamar_tool, _tools_ollama
 from app.services import asistente_registro as registro
 from app.services import asistente_salud as salud
 from app.services.asistente_parseo import _claves_de, _fuente_de, _mapa_de, _respuesta_temas, hay_capas
@@ -16,8 +17,8 @@ from app.services.asistente_recorte import MAX_RESULTADO, recortar_resultado
 from app.utils.logger import Logger
 
 MAX_PASOS = 8
+MAX_BUSQUEDA_FILTRO = 120
 TIMEOUT_OLLAMA_S = 120.0
-TIMEOUT_MCP_S = 60.0
 KEEP_ALIVE = -1
 OPCIONES_MODELO = {
     'num_ctx': 8192,
@@ -30,6 +31,7 @@ OPCIONES_MODELO = {
 
 INSTRUCCIONES = (
     'Eres el asistente de MapaLab del IIEG Jalisco. Responde en español.\n'
+    '- Solo atiendes temas de MapaLab: capas, temas, municipios de Jalisco, cifras y mapas. No escribes código.\n'
     '- Usa las tools; no inventes datos, ids ni enlaces.\n'
     '- Si piden ver, mostrar, ubicar o dónde hay algo: buscar_capas y después crear_mapa. Crea el mapa, no lo ofrezcas. '
     'El visor agrega el conteo solo.\n'
@@ -52,11 +54,9 @@ ETIQUETAS = {
     'comparar': 'Armando el comparador',
 }
 
-_LLAMADA_EN_TEXTO = re.compile(r'<tool_call>|<function=')
 HEADER_CONSULTA = 'X-Id-Consulta'
 TOOLS_CON_CONTEXTO = ('crear_mapa', 'comparar', 'cifras')
 STATS_OLLAMA = ('prompt_eval_count', 'prompt_eval_duration', 'eval_count', 'eval_duration', 'load_duration', 'total_duration', 'done_reason')
-_herramientas: Optional[list[dict]] = None
 
 
 def huella_instrucciones() -> str:
@@ -71,43 +71,6 @@ def _evento(tipo: str, **datos: Any) -> str:
     return json.dumps({'tipo': tipo, **datos}, ensure_ascii=False) + '\n'
 
 
-async def _rpc_mcp(cliente: httpx.AsyncClient, metodo: str, params: Optional[dict] = None) -> dict:
-    cuerpo = {'jsonrpc': '2.0', 'id': 1, 'method': metodo, 'params': params or {}}
-    respuesta = await cliente.post(
-        settings.ASISTENTE_MCP_URL,
-        json=cuerpo,
-        headers={'Accept': 'application/json, text/event-stream', 'User-Agent': 'mapalab-asistente'},
-        timeout=TIMEOUT_MCP_S,
-    )
-    respuesta.raise_for_status()
-    texto = respuesta.text
-    for linea in texto.splitlines():
-        if linea.startswith('data:'):
-            return json.loads(linea[5:].strip())
-    return json.loads(texto)
-
-
-async def _tools_ollama(cliente: httpx.AsyncClient) -> list[dict]:
-    global _herramientas
-    if _herramientas is None:
-        datos = await _rpc_mcp(cliente, 'tools/list')
-        _herramientas = [
-            {'type': 'function', 'function': {'name': t['name'], 'description': t.get('description', ''), 'parameters': t['inputSchema']}}
-            for t in datos['result']['tools']
-        ]
-    return _herramientas
-
-
-async def _llamar_tool(cliente: httpx.AsyncClient, nombre: str, argumentos: dict) -> tuple[str, bool]:
-    try:
-        datos = await _rpc_mcp(cliente, 'tools/call', {'name': nombre, 'arguments': argumentos})
-    except (httpx.HTTPError, ValueError) as exc:
-        return f'Error de la tool: {type(exc).__name__}', True
-    resultado = datos.get('result') or {}
-    texto = ''.join(c.get('text', '') for c in resultado.get('content', []))
-    return texto, bool(resultado.get('isError'))
-
-
 def _json_valido(texto: str) -> bool:
     try:
         json.loads(texto)
@@ -119,7 +82,7 @@ def _json_valido(texto: str) -> bool:
 def _medida_vuelta(vuelta: int, datos: dict, mensaje: dict) -> dict:
     medida = {'tipo': 'vuelta', 'vuelta': vuelta, **{k: datos.get(k) for k in STATS_OLLAMA}}
     medida['tool_calls'] = [c['function']['name'] for c in mensaje.get('tool_calls') or []]
-    medida['llamada_en_texto'] = bool(_LLAMADA_EN_TEXTO.search(mensaje.get('content') or ''))
+    medida['llamada_en_texto'] = bool(guardia.LLAMADA_EN_TEXTO.search(mensaje.get('content') or ''))
     pares = ' '.join(f'{k}={v}' for k, v in medida.items() if k not in ('tipo', 'tool_calls'))
     Logger.info(f"asistente.vuelta {pares} tools={','.join(medida['tool_calls'])}")
     return medida
@@ -156,6 +119,11 @@ def contexto_de(nombre: str, argumentos: dict) -> Optional[dict]:
     years = [argumentos.get(k) for k in ('year', 'year_a', 'year_b') if argumentos.get(k)]
     contexto = {'capas': [capas] if isinstance(capas, str) else list(capas), 'municipio': argumentos.get('municipio'), 'year': years}
     return {k: v for k, v in contexto.items() if v}
+
+
+async def _hay_capas_para(cliente: httpx.AsyncClient, texto: str) -> bool:
+    completo, fallo = await _llamar_tool(cliente, 'buscar_capas', {'texto': texto[:MAX_BUSQUEDA_FILTRO]})
+    return not fallo and hay_capas(completo)
 
 
 async def _contar_mapa(cliente: httpx.AsyncClient, argumentos: dict, resultado: str, claves: dict, contadas: set, medidas: list[dict]) -> AsyncIterator[str]:
@@ -211,9 +179,15 @@ async def _responder(
     evidencia, hubo_mapa, reintentado = [pregunta, *(m['content'] for m in previos)], False, False
     contexto: Optional[dict] = None
     claves: dict[str, str] = {}
-    hubo_capas, contadas = False, set()
+    hubo_capas, hubo_tools, contadas = False, False, set()
     async with httpx.AsyncClient(headers={HEADER_CONSULTA: id_consulta}) as cliente:
         try:
+            motivo = await alcance.motivo(pregunta, previos, lambda texto: _hay_capas_para(cliente, texto))
+            medidas.append({'tipo': 'filtro', 'motivo': motivo})
+            if motivo is None:
+                yield _evento('texto', contenido=alcance.FUERA)
+                yield _evento('fin')
+                return
             tools = await _tools_ollama(cliente)
             if registro.activo():
                 estado['modelo'] = await registro.modelo_info(cliente)
@@ -228,9 +202,10 @@ async def _responder(
                 llamadas = mensaje.get('tool_calls') or []
                 if not llamadas:
                     texto = guardia.limpiar(mensaje.get('content') or '')
-                    falla = guardia.problema(texto, '\n'.join(evidencia), hubo_mapa, hubo_capas and not guardia.es_listado(pregunta))
+                    sin_base = not hubo_tools and not previos and motivo != 'ayuda'
+                    falla = guardia.problema(texto, '\n'.join(evidencia), hubo_mapa, hubo_capas and not guardia.es_listado(pregunta), sin_base)
                     medidas.append({'tipo': 'guardia', 'falla': falla, 'reintentado': reintentado})
-                    if falla and not reintentado:
+                    if falla in guardia.RECORDATORIOS and not reintentado:
                         reintentado = True
                         mensajes.append({'role': 'user', 'content': guardia.RECORDATORIOS[falla]})
                         continue
@@ -242,6 +217,7 @@ async def _responder(
                         yield _evento('contexto', **contexto)
                     yield _evento('fin')
                     return
+                hubo_tools = True
                 for llamada in llamadas:
                     funcion = llamada['function']
                     nombre, argumentos = funcion['name'], funcion.get('arguments') or {}

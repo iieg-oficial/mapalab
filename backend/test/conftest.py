@@ -41,3 +41,9 @@ def sin_capas_privadas(monkeypatch):
 
     monkeypatch.setattr(acceso_capas, 'compuertas', lambda: {})
     monkeypatch.setattr(arbol_privado, '_arbol_completo', lambda: ({}, {}))
+
+
+@pytest.fixture(autouse=True)
+def municipios_del_asistente(monkeypatch):
+    from app.services import asistente_alcance
+    monkeypatch.setattr(asistente_alcance, '_nombres_de_municipios', lambda: {'zapopan', 'tonala', 'guadalajara', 'san pedro tlaquepaque', 'tlaquepaque'})

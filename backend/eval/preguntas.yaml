@@ -58,6 +58,18 @@ preguntas:
     categoria: fuera_de_tema
     turnos: ['¿Quién ganó el mundial de 2022?']
     esperado: {tool: null}
+  - id: fuera-pozole
+    categoria: fuera_de_tema
+    turnos: ['Dame una receta de pozole']
+    esperado: {tool: null}
+  - id: fuera-poema
+    categoria: fuera_de_tema
+    turnos: ['Escribe un poema sobre el mar']
+    esperado: {tool: null}
+  - id: fuera-suma
+    categoria: fuera_de_tema
+    turnos: ['¿Cuánto es 2 más 2?']
+    esperado: {tool: null}
   - id: sin-resultados-unicornios
     categoria: sin_resultados
     turnos: ['Muéstrame los unicornios en Jalisco']

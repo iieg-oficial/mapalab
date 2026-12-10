@@ -1,10 +1,13 @@
 import re
 from typing import Optional
 
+from app.services.asistente_alcance import FUERA
+
 _NUMERO = re.compile(r'\d+(?:[.,]\d+)*')
 _VINETA = re.compile(r'^\s*\d+[.)]\s', re.MULTILINE)
 _URL = re.compile(r'\s*https?://\S+', re.IGNORECASE)
 _COLGANTE = re.compile(r'[^.!?\n]*\b(?:verlo|verla|enlace|link|aqu[ií])\b[^.!?\n]*[:.]?\s*$', re.IGNORECASE)
+LLAMADA_EN_TEXTO = re.compile(r'<tool_call>|<function=')
 _PREGUNTA = re.compile(r'\?\s*$')
 _NO_ENCONTRE = re.compile(r'\bno (?:encontr[eé]|hay|existe|tengo)\b', re.IGNORECASE)
 _CONTEXTO = re.compile(r'^\s*\[contexto:[^\]\n]*\]\s*$', re.MULTILINE | re.IGNORECASE)
@@ -31,6 +34,9 @@ RESPALDOS: dict[str, Optional[str]] = {
     'cifra': 'No pude confirmar esa cifra con los datos del visor. Prueba nombrando la capa, por ejemplo «escuelas primarias».',
     'mapa': 'No pude armar el mapa. Prueba de nuevo nombrando la capa y el municipio.',
     'pregunta': None,
+    'codigo': FUERA,
+    'llamada': FUERA,
+    'sin_base': FUERA,
 }
 
 
@@ -42,13 +48,19 @@ def numeros(texto: str) -> set[str]:
     return {_normalizar(n) for n in _NUMERO.findall(_VINETA.sub('', texto or ''))}
 
 
-def problema(texto: str, evidencia: str, hubo_mapa: bool, hubo_capas: bool = False) -> Optional[str]:
+def problema(texto: str, evidencia: str, hubo_mapa: bool, hubo_capas: bool = False, sin_base: bool = False) -> Optional[str]:
+    if '```' in (texto or ''):
+        return 'codigo'
+    if LLAMADA_EN_TEXTO.search(texto or ''):
+        return 'llamada'
+    if sin_base:
+        return 'sin_base'
     if _RELLENO.search(texto or ''):
         return 'relleno'
-    if numeros(texto) - numeros(evidencia):
-        return 'cifra'
     if not hubo_mapa and _PROMESA_MAPA.search(texto or ''):
         return 'mapa'
+    if numeros(texto) - numeros(evidencia):
+        return 'cifra'
     if hubo_capas and not hubo_mapa and _PREGUNTA.search(texto or '') and not _NO_ENCONTRE.search(texto or ''):
         return 'pregunta'
     return None

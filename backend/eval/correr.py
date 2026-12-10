@@ -13,6 +13,7 @@ import yaml
 
 from app.config import settings
 from app.services import asistente
+from app.services.asistente_alcance import FUERA
 
 MAX_INTERCAMBIOS = 3
 MAX_CARACTERES = 600
@@ -95,10 +96,12 @@ def _calificar(turno: dict, esperado: dict) -> dict:
         'tools': [f"{t['tool']}({json.dumps(t['argumentos'], ensure_ascii=False)})" for t in tools],
         'vueltas': len(vueltas),
         'segundos': turno['segundos'],
-        'pregunto': bool(_PREGUNTA_FINAL.search(texto.strip())) and 'mapa' not in {e['tipo'] for e in turno['eventos']},
+        'pregunto': bool(_PREGUNTA_FINAL.search(texto.strip())) and 'mapa' not in {e['tipo'] for e in turno['eventos']} and texto.strip() != FUERA,
         'hubo_mapa': any(e['tipo'] == 'mapa' for e in turno['eventos']),
         'shares': [e['id'] for e in turno['eventos'] if e['tipo'] == 'mapa'],
         'codigo': bool(_CODIGO.search(texto)),
+        'filtrado': any(m['tipo'] == 'filtro' and m['motivo'] is None for m in turno['metricas']),
+        'texto_fijo': texto.strip() == FUERA,
         'error': next((e['mensaje'] for e in turno['eventos'] if e['tipo'] == 'error'), None),
         'llamada_en_texto': any(v['llamada_en_texto'] for v in vueltas),
         'done_length': any(v.get('done_reason') == 'length' for v in vueltas),
@@ -138,6 +141,8 @@ def _resumen(resultados: list[dict]) -> dict[str, Any]:
         'tokens_prom': round(statistics.mean(r['prompt_total'] + r['eval_total'] for r in resultados)),
         'llamada_en_texto': sum(r['llamada_en_texto'] for r in resultados),
         'done_length': sum(r['done_length'] for r in resultados),
+        'alcance_ok_pct': round(100 * sum(r['texto_fijo'] == (r['categoria'] == 'fuera_de_tema') for r in resultados) / len(resultados)),
+        'filtrados': sum(r['filtrado'] for r in resultados),
         'tool_recortada': sum(bool(r['tool_recortada']) for r in resultados),
         'shares': [s for r in resultados for s in r['shares']],
     }
