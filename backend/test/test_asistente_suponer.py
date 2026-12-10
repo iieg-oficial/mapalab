@@ -100,7 +100,7 @@ def test_no_cuenta_dos_veces_una_capa_ya_contada(simulado) -> None:
         {'role': 'assistant', 'content': 'En Tonalá hubo 41 homicidios en 2025.'},
     ]
     eventos = _correr('cuántos homicidios en Tonalá y muéstramelos')
-    assert [n for n, _ in llamadas] == ['cifras', 'crear_mapa']
+    assert [n for n, _ in llamadas] == ['buscar_capas', 'cifras', 'crear_mapa']
     assert len([e for e in eventos if e['tipo'] == 'fuente']) == 1
 
 

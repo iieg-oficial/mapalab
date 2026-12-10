@@ -44,7 +44,7 @@ def test_limpiar_no_toca_un_texto_sin_url() -> None:
 
 
 def test_hay_respaldo_para_cada_problema() -> None:
-    assert set(RECORDATORIOS) == {'relleno', 'cifra', 'mapa', 'pregunta'}
+    assert set(RECORDATORIOS) == {'relleno', 'cifra', 'mapa', 'promesa', 'pregunta'}
     assert set(RESPALDOS) == set(RECORDATORIOS) | {'codigo', 'llamada', 'sin_base'}
     assert RESPALDOS['pregunta'] is None
 

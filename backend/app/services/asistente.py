@@ -12,12 +12,13 @@ from app.services import asistente_guardia as guardia
 from app.services.asistente_mcp import _llamar_tool, _tools_ollama
 from app.services import asistente_registro as registro
 from app.services import asistente_salud as salud
-from app.services.asistente_parseo import _claves_de, _fuente_de, _mapa_de, _respuesta_temas, hay_capas
+from app.services.asistente_parseo import _claves_de, _fuente_de, _mapa_de, _respuesta_temas, capas_de, hay_capas
 from app.services.asistente_recorte import MAX_RESULTADO, recortar_resultado
 from app.utils.logger import Logger
 
 MAX_PASOS = 8
 MAX_BUSQUEDA_FILTRO = 120
+MAX_CANDIDATAS = 5
 TIMEOUT_OLLAMA_S = 120.0
 KEEP_ALIVE = -1
 OPCIONES_MODELO = {
@@ -122,9 +123,21 @@ def contexto_de(nombre: str, argumentos: dict) -> Optional[dict]:
     return {k: v for k, v in contexto.items() if v}
 
 
-async def _hay_capas_para(cliente: httpx.AsyncClient, texto: str) -> bool:
+async def _candidatas(cliente: httpx.AsyncClient, texto: str) -> list[dict]:
     completo, fallo = await _llamar_tool(cliente, 'buscar_capas', {'texto': texto[:MAX_BUSQUEDA_FILTRO]})
-    return not fallo and hay_capas(completo)
+    return [] if fallo else capas_de(completo)[:MAX_CANDIDATAS]
+
+
+def usa_candidata(texto: str, candidatas: list[dict]) -> bool:
+    limpio = alcance.normalizar(texto)
+    return any(c['id'] in limpio or alcance.normalizar(c['nombre']) in limpio for c in candidatas)
+
+
+def bloque_previo(candidatas: list[dict]) -> Optional[str]:
+    if not candidatas:
+        return None
+    lineas = ['Ya busqué capas para esta pregunta. Usa estos ids sin llamar buscar_capas, salvo que ninguno sirva:', *(f"- {c['id']}: {c['nombre']}" for c in candidatas)]
+    return '\n'.join(lineas)
 
 
 async def _contar_mapa(cliente: httpx.AsyncClient, argumentos: dict, resultado: str, claves: dict, contadas: set, medidas: list[dict]) -> AsyncIterator[str]:
@@ -184,12 +197,27 @@ async def _responder(
     hubo_capas, hubo_tools, contadas = False, False, set()
     async with httpx.AsyncClient(headers=cabeceras) as cliente:
         try:
-            motivo = await alcance.motivo(pregunta, previos, lambda texto: _hay_capas_para(cliente, texto))
+            busqueda: dict[str, list[dict]] = {}
+
+            async def buscar_una_vez(texto: str) -> bool:
+                if 'capas' not in busqueda:
+                    busqueda['capas'] = await _candidatas(cliente, texto)
+                return bool(busqueda['capas'])
+
+            motivo = await alcance.motivo(pregunta, previos, buscar_una_vez)
             medidas.append({'tipo': 'filtro', 'motivo': motivo})
             if motivo is None:
                 yield _evento('texto', contenido=alcance.FUERA)
                 yield _evento('fin')
                 return
+            await buscar_una_vez(pregunta)
+            candidatas = busqueda['capas']
+            bloque = bloque_previo(candidatas)
+            medidas.append({'tipo': 'previa', 'candidatas': [c['id'] for c in candidatas]})
+            if bloque:
+                mensajes.insert(1, {'role': 'system', 'content': bloque})
+                evidencia.append(bloque)
+                hubo_capas = True
             tools = await _tools_ollama(cliente)
             if registro.activo():
                 estado['modelo'] = await registro.modelo_info(cliente)
@@ -204,7 +232,7 @@ async def _responder(
                 llamadas = mensaje.get('tool_calls') or []
                 if not llamadas:
                     texto = guardia.limpiar(mensaje.get('content') or '')
-                    sin_base = not hubo_tools and not previos and motivo != 'ayuda'
+                    sin_base = not hubo_tools and not previos and not usa_candidata(texto, candidatas) and motivo != 'ayuda'
                     falla = guardia.problema(texto, '\n'.join(evidencia), hubo_mapa, hubo_capas and not guardia.es_listado(pregunta), sin_base)
                     medidas.append({'tipo': 'guardia', 'falla': falla, 'reintentado': reintentado})
                     if falla in guardia.RECORDATORIOS and not reintentado:

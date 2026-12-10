@@ -27,14 +27,20 @@ def _fuente_de(texto: str, claves: Optional[dict[str, str]] = None) -> Optional[
     return {k: v for k, v in fuente.items() if v is not None}
 
 
-def hay_capas(texto: str) -> bool:
+def capas_de(texto: str) -> list[dict]:
     try:
         datos = json.loads(texto)
     except ValueError:
-        return False
+        return []
     if isinstance(datos, dict):
         datos = datos.get('resultados')
-    return bool(datos) and isinstance(datos, list)
+    if not isinstance(datos, list):
+        return []
+    return [{'id': c['id'], 'nombre': c.get('nombre') or c.get('label') or c['id']} for c in datos if isinstance(c, dict) and c.get('id')]
+
+
+def hay_capas(texto: str) -> bool:
+    return bool(capas_de(texto))
 
 
 def _mapa_de(texto: str) -> Optional[dict]:

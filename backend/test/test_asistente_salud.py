@@ -77,6 +77,7 @@ def test_responder_emite_id_consulta_lo_manda_al_mcp_y_registra(ventana, monkeyp
 
     monkeypatch.setattr(asistente, '_chat', chat)
     monkeypatch.setattr(asistente, '_tools_ollama', tools)
+    monkeypatch.setattr(asistente, '_candidatas', lambda cliente, texto: asyncio.sleep(0, []))
 
     async def juntar():
         return [json.loads(e) async for e in asistente.responder('hola, ¿qué temas hay?')]

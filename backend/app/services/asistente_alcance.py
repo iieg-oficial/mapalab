@@ -59,9 +59,14 @@ def _nombres_de_municipios() -> set[str]:
     return nombres
 
 
-def menciona_municipio(texto: str, nombres: Optional[set[str]] = None) -> bool:
+def municipio_en(texto: str, nombres: Optional[set[str]] = None) -> Optional[str]:
     limpio = f' {normalizar(texto)} '
-    return any(f' {n} ' in limpio for n in (nombres if nombres is not None else _nombres_de_municipios()) if n)
+    hallados = [n for n in (nombres if nombres is not None else _nombres_de_municipios()) if n and f' {n} ' in limpio]
+    return max(hallados, key=len) if hallados else None
+
+
+def menciona_municipio(texto: str, nombres: Optional[set[str]] = None) -> bool:
+    return municipio_en(texto, nombres) is not None
 
 
 async def motivo(pregunta: str, historial: list[dict], buscar: Callable[[str], Awaitable[bool]]) -> Optional[str]:

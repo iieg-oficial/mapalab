@@ -23,16 +23,23 @@ _PROMESA_MAPA = re.compile(
     re.IGNORECASE,
 )
 
+_PROMESA_ACCION = re.compile(
+    r'\b(?:voy a|procedo a|d[eé]jame)\s+(?:consultar|buscar|crear|mostrar|revisar|obtener|armar|calcular|contar)\b',
+    re.IGNORECASE,
+)
+
 RECORDATORIOS = {
     'relleno': 'Escribiste un marcador entre corchetes en lugar del dato. Llama la tool que falta y escribe lo que devuelva.',
     'cifra': 'Ese número no salió de ninguna tool. Para contar usa cifras con un id de buscar_capas y responde solo con lo que devuelva.',
     'mapa': 'Dijiste que hay un mapa, pero no llamaste a crear_mapa ni a comparar. Llámala o no menciones el mapa.',
+    'promesa': 'Dijiste que lo ibas a hacer, pero no llamaste ninguna tool. Llámala ahora.',
     'pregunta': 'No preguntes. Usa la primera capa de buscar_capas, todo Jalisco si no dieron municipio y el año más reciente; llama crear_mapa y di qué supusiste.',
 }
 RESPALDOS: dict[str, Optional[str]] = {
     'relleno': 'No pude completar la respuesta con los datos del visor. Prueba con una pregunta más concreta.',
     'cifra': 'No pude confirmar esa cifra con los datos del visor. Prueba nombrando la capa, por ejemplo «escuelas primarias».',
     'mapa': 'No pude armar el mapa. Prueba de nuevo nombrando la capa y el municipio.',
+    'promesa': 'No pude completar la consulta. Prueba de nuevo nombrando la capa y el municipio.',
     'pregunta': None,
     'codigo': FUERA,
     'llamada': FUERA,
@@ -59,6 +66,8 @@ def problema(texto: str, evidencia: str, hubo_mapa: bool, hubo_capas: bool = Fal
         return 'relleno'
     if not hubo_mapa and _PROMESA_MAPA.search(texto or ''):
         return 'mapa'
+    if _PROMESA_ACCION.search(texto or ''):
+        return 'promesa'
     if numeros(texto) - numeros(evidencia):
         return 'cifra'
     if hubo_capas and not hubo_mapa and _PREGUNTA.search(texto or '') and not _NO_ENCONTRE.search(texto or ''):

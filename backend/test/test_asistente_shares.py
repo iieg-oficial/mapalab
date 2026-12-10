@@ -68,6 +68,7 @@ def test_el_asistente_manda_su_origen_al_mcp(monkeypatch) -> None:
 
     monkeypatch.setattr(asistente, '_chat', chat)
     monkeypatch.setattr(asistente, '_tools_ollama', tools)
+    monkeypatch.setattr(asistente, '_candidatas', lambda cliente, texto: asyncio.sleep(0, []))
 
     async def juntar(**kwargs):
         return [json.loads(e) async for e in asistente.responder('¿qué temas hay?', **kwargs)]
