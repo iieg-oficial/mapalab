@@ -51,12 +51,12 @@ def test_las_metricas_de_cada_vuelta_se_guardan(simulado) -> None:
     assert vueltas[1]['prompt_eval_count'] == 900 and vueltas[1]['done_reason'] == 'stop'
 
 
-def test_el_resultado_recortado_se_marca_como_json_roto(simulado) -> None:
+def test_el_resultado_recortado_sigue_siendo_json_valido(simulado) -> None:
     metricas: list[dict] = []
     _correr(metricas=metricas)
     tool = next(m for m in metricas if m['tipo'] == 'tool')
     assert tool['caracteres'] > asistente.MAX_RESULTADO
-    assert tool['recortado'] and not tool['json_valido']
+    assert tool['recortado'] and tool['json_valido']
 
 
 def test_sin_metricas_la_respuesta_no_cambia(simulado) -> None:

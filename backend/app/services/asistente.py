@@ -7,12 +7,12 @@ import httpx
 
 from app.config import settings
 from app.services import asistente_guardia as guardia
+from app.services.asistente_recorte import MAX_RESULTADO, recortar_resultado
 from app.utils.logger import Logger
 
 MAX_PASOS = 8
 TIMEOUT_OLLAMA_S = 120.0
 TIMEOUT_MCP_S = 60.0
-MAX_RESULTADO = 3000
 
 INSTRUCCIONES = (
     'Eres el asistente de MapaLab del IIEG Jalisco. Responde en español, en dos o tres frases. '
@@ -105,10 +105,10 @@ def _medida_vuelta(vuelta: int, datos: dict, mensaje: dict) -> dict:
     return medida
 
 
-def _medida_tool(nombre: str, argumentos: dict, completo: str, fallo: bool) -> dict:
+def _medida_tool(nombre: str, argumentos: dict, completo: str, texto: str, fallo: bool) -> dict:
     medida = {
         'tipo': 'tool', 'tool': nombre, 'argumentos': argumentos, 'caracteres': len(completo),
-        'recortado': len(completo) > MAX_RESULTADO, 'json_valido': _json_valido(completo[:MAX_RESULTADO]), 'error': fallo,
+        'recortado': len(completo) > MAX_RESULTADO, 'json_valido': _json_valido(texto), 'error': fallo,
     }
     Logger.info(f"asistente.tool tool={nombre} caracteres={medida['caracteres']} recortado={medida['recortado']} json_valido={medida['json_valido']} error={fallo}")
     return medida
@@ -226,8 +226,8 @@ async def responder(
                     nombre, argumentos = funcion['name'], funcion.get('arguments') or {}
                     yield _evento('paso', tool=nombre, etiqueta=ETIQUETAS.get(nombre, nombre), estado='inicio')
                     completo, fallo = await _llamar_tool(cliente, nombre, argumentos)
-                    medidas.append(_medida_tool(nombre, argumentos, completo, fallo))
-                    texto = completo[:MAX_RESULTADO]
+                    texto = recortar_resultado(completo)
+                    medidas.append(_medida_tool(nombre, argumentos, completo, texto, fallo))
                     yield _evento('paso', tool=nombre, etiqueta=ETIQUETAS.get(nombre, nombre), estado='error' if fallo else 'fin')
                     directa = None if fallo or nombre != 'temas' else _respuesta_temas(texto)
                     if directa:
