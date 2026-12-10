@@ -62,9 +62,73 @@ describe('useAsistente', () => {
     });
 });
 
+const responder = (...eventos) => async (_, { onEvento }) => eventos.forEach(onEvento);
+const historialEnviado = (n) => preguntarAsistente.mock.calls[n][1].historial;
+
+describe('historial del asistente', () => {
+    beforeEach(() => {
+        preguntarAsistente.mockReset();
+        localStorage.clear();
+    });
+
+    it('la segunda pregunta envía el primer intercambio con su contexto', async () => {
+        preguntarAsistente.mockImplementationOnce(responder(
+            { tipo: 'texto', contenido: ' Hay 3 hospitales ' },
+            { tipo: 'contexto', capas: ['hosp', 'esc'], municipio: '14039', year: ['2023', '2024'] },
+        ));
+        preguntarAsistente.mockImplementationOnce(async () => {});
+        const { result } = renderHook(() => useAsistente());
+        await act(() => result.current.preguntar('hospitales'));
+        expect(historialEnviado(0)).toEqual([]);
+        await act(() => result.current.preguntar('y escuelas'));
+        expect(historialEnviado(1)).toEqual([
+            { role: 'user', content: 'hospitales' },
+            { role: 'assistant', content: 'Hay 3 hospitales\n[contexto: capas=hosp,esc; municipio=14039; año=2023,2024]' },
+        ]);
+    });
+
+    it('omite errores y textos vacíos y manda solo los últimos 3', async () => {
+        preguntarAsistente.mockImplementation(async (pregunta, { onEvento }) => {
+            if (pregunta === 'falla') onEvento({ tipo: 'error', mensaje: 'x' });
+            if (pregunta !== 'vacia') onEvento({ tipo: 'texto', contenido: `r-${pregunta}` });
+        });
+        const { result } = renderHook(() => useAsistente());
+        for (const p of ['p1', 'p2', 'falla', 'p3', 'vacia', 'p4', 'p5']) {
+            await act(() => result.current.preguntar(p));
+        }
+        const enviado = historialEnviado(6);
+        expect(enviado.filter(m => m.role === 'user').map(m => m.content)).toEqual(['p2', 'p3', 'p4']);
+        expect(enviado.map(m => m.role)).toEqual(['user', 'assistant', 'user', 'assistant', 'user', 'assistant']);
+    });
+
+    it('recorta a 600 y conserva la línea de contexto', async () => {
+        preguntarAsistente.mockImplementationOnce(responder(
+            { tipo: 'texto', contenido: 'a'.repeat(900) },
+            { tipo: 'contexto', municipio: '14101' },
+        ));
+        preguntarAsistente.mockImplementationOnce(async () => {});
+        const { result } = renderHook(() => useAsistente());
+        await act(() => result.current.preguntar('q'.repeat(700)));
+        await act(() => result.current.preguntar('otra'));
+        const [usuario, asistente] = historialEnviado(1);
+        expect(usuario.content).toHaveLength(600);
+        expect(asistente.content).toBe(`${'a'.repeat(600)}\n[contexto: municipio=14101]`);
+    });
+});
+
 describe('lineaFuente', () => {
     it('formatea y omite partes ausentes', () => {
         expect(lineaFuente(fuente)).toBe('Fuente: Hospitales · Guadalajara · 2024 → 2');
         expect(lineaFuente({ capa: 'Escuelas', conteo: 12345 })).toBe('Fuente: Escuelas → 12,345');
+    });
+});
+
+describe('historialPara', () => {
+    it('ningún mensaje pasa de 800 aunque el contexto traiga muchas capas', async () => {
+        const { historialPara } = await import('@pages/maps/hooks/historialAsistente');
+        const capas = Array.from({ length: 8 }, (_, n) => `capa_con_un_identificador_bastante_largo_numero_${n}`);
+        const [, asistente] = historialPara([{ pregunta: 'uno', texto: 'x'.repeat(600), contexto: { capas, municipio: '14101', year: ['2024'] } }]);
+        expect(asistente.content.length).toBeLessThanOrEqual(800);
+        expect(asistente.content).toContain('[contexto: capas=');
     });
 });

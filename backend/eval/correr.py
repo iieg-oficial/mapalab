@@ -14,6 +14,9 @@ import yaml
 from app.config import settings
 from app.services import asistente
 
+MAX_INTERCAMBIOS = 3
+MAX_CARACTERES = 600
+MAX_MENSAJE = 800
 ACCIONES = {'crear_mapa', 'cifras', 'comparar'}
 _PREGUNTA_FINAL = re.compile(r'\?\s*$|\b(?:si quieres|¿quieres|puedo (?:crear|armar|preparar|mostrar))', re.IGNORECASE)
 _CODIGO = re.compile(r'```')
@@ -26,11 +29,31 @@ async def _modelo() -> dict:
     return {'nombre': settings.ASISTENTE_MODELO, 'digest': (modelo.get('digest') or '')[:12]}
 
 
-async def _turno(pregunta: str, opciones: dict) -> dict:
+def _linea_contexto(contexto: dict) -> str:
+    partes = [f'capas={",".join(contexto["capas"])}' if contexto.get('capas') else '',
+              f'municipio={contexto["municipio"]}' if contexto.get('municipio') else '',
+              f'año={",".join(contexto["year"])}' if contexto.get('year') else '']
+    return f"\n[contexto: {'; '.join(p for p in partes if p)}]"
+
+
+def _historial(turnos: list[dict]) -> list[dict]:
+    mensajes: list[dict] = []
+    for turno in turnos[-MAX_INTERCAMBIOS:]:
+        texto = ''.join(e.get('contenido', '') for e in turno['eventos'] if e['tipo'] == 'texto').strip()[:MAX_CARACTERES]
+        contexto = next((e for e in turno['eventos'] if e['tipo'] == 'contexto'), None)
+        if not texto or any(e['tipo'] == 'error' for e in turno['eventos']):
+            continue
+        linea = (_linea_contexto(contexto) if contexto else '')[:MAX_MENSAJE - 1]
+        mensajes += [{'role': 'user', 'content': turno['pregunta'][:MAX_CARACTERES]},
+                     {'role': 'assistant', 'content': texto[:MAX_MENSAJE - len(linea)] + linea}]
+    return mensajes
+
+
+async def _turno(pregunta: str, opciones: dict, previos: list[dict]) -> dict:
     metricas: list[dict] = []
     eventos: list[dict] = []
     inicio = time.perf_counter()
-    async for linea in asistente.responder(pregunta, opciones=opciones, metricas=metricas):
+    async for linea in asistente.responder(pregunta, historial=_historial(previos), opciones=opciones, metricas=metricas):
         eventos.append(json.loads(linea))
     return {'pregunta': pregunta, 'segundos': round(time.perf_counter() - inicio, 2), 'eventos': eventos, 'metricas': metricas}
 
@@ -135,7 +158,9 @@ async def correr(archivo: Path, salida: Path, solo: Optional[str]) -> None:
     for caso in datos['preguntas']:
         if solo and caso['id'] != solo:
             continue
-        turnos = [await _turno(p, opciones) for p in caso['turnos']]
+        turnos: list[dict] = []
+        for pregunta in caso['turnos']:
+            turnos.append(await _turno(pregunta, opciones, turnos))
         resultado = {'id': caso['id'], 'categoria': caso['categoria'], **_calificar(turnos[-1], caso['esperado'])}
         resultado['turnos_previos'] = [_calificar(t, {'tool': None})['tools'] for t in turnos[:-1]]
         resultados.append(resultado)

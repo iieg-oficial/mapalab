@@ -26,4 +26,14 @@ describe('preguntarAsistente', () => {
         vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 503, body: null }));
         await expect(preguntarAsistente('capas de agua', { onEvento: () => {} })).rejects.toThrow('no está disponible');
     });
+
+    it('envía el historial, vacío por defecto', async () => {
+        const fetch = vi.fn().mockImplementation(async () => ({ ok: true, status: 200, body: flujo([]) }));
+        vi.stubGlobal('fetch', fetch);
+        await preguntarAsistente('uno', { onEvento: () => {} });
+        expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ pregunta: 'uno', historial: [] });
+        const historial = [{ role: 'user', content: 'a' }, { role: 'assistant', content: 'b' }];
+        await preguntarAsistente('dos', { onEvento: () => {}, historial });
+        expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ pregunta: 'dos', historial });
+    });
 });

@@ -1,22 +1,45 @@
+from typing import Literal
+
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.services import asistente
 
 router = APIRouter(prefix='/asistente', tags=['Asistente'])
 
+MAX_MENSAJES = 6
+MAX_CARACTERES_MENSAJE = 800
+MAX_CARACTERES_HISTORIAL = 4000
+
+
+class Mensaje(BaseModel):
+    role: Literal['user', 'assistant']
+    content: str = Field(min_length=1, max_length=MAX_CARACTERES_MENSAJE)
+
 
 class Pregunta(BaseModel):
     pregunta: str = Field(min_length=2, max_length=300)
+    historial: list[Mensaje] = Field(default_factory=list, max_length=MAX_MENSAJES)
+
+    @field_validator('historial')
+    @classmethod
+    def _alternado(cls, historial: list[Mensaje]) -> list[Mensaje]:
+        esperados = ['user' if n % 2 == 0 else 'assistant' for n in range(len(historial))]
+        if [m.role for m in historial] != esperados or len(historial) % 2:
+            raise ValueError('El historial debe alternar user y assistant, empezando por user y terminando en assistant')
+        if sum(len(m.content) for m in historial) > MAX_CARACTERES_HISTORIAL:
+            raise ValueError('El historial es demasiado largo')
+        return historial
 
 
 @router.post('/')
 async def preguntar(cuerpo: Pregunta) -> StreamingResponse:
     if not asistente.disponible():
         raise HTTPException(status_code=503, detail='El asistente no está configurado.')
+    historial = [{'role': m.role, 'content': m.content.strip()} for m in cuerpo.historial]
     return StreamingResponse(
-        asistente.responder(cuerpo.pregunta.strip()),
+        asistente.responder(cuerpo.pregunta.strip(), historial=historial),
         media_type='application/x-ndjson',
         headers={'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no'},
     )

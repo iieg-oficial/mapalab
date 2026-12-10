@@ -3,9 +3,10 @@ import { preguntarAsistente } from '@services/asistenteService';
 import { fetchShare } from '@services/shareService';
 import { useShareDeserializer } from '@pages/maps/hooks/useShareDeserializer';
 import { useShareSerializer } from '@pages/maps/hooks/useShareSerializer';
-import { borrarConversacion, guardarConversacion, leerConversacion } from '@pages/maps/hooks/conversacionAsistente';
+import { historialPara } from '@pages/maps/hooks/historialAsistente';
+import { borrarConversacion, guardarConversacion, leerConversacion, limpiarContexto } from '@pages/maps/hooks/conversacionAsistente';
 
-const INTERCAMBIO_INICIAL = { pasos: [], texto: '', url: '', fuentes: [], error: '', activo: true, aplicado: false };
+const INTERCAMBIO_INICIAL = { pasos: [], texto: '', url: '', fuentes: [], error: '', activo: true, aplicado: false, contexto: null };
 
 const FORMATO = new Intl.NumberFormat('es-MX');
 
@@ -24,6 +25,7 @@ const actualizarPaso = (pasos, evento) => {
 
 export const useAsistente = () => {
     const [intercambios, setIntercambios] = useState(leerConversacion);
+    const intercambiosRef = useRef(intercambios);
     const abortRef = useRef(null);
     const previosRef = useRef(new Map());
     const contadorRef = useRef(null);
@@ -46,6 +48,10 @@ export const useAsistente = () => {
     }, [cancelar]);
 
     useEffect(() => cancelar, [cancelar]);
+
+    useEffect(() => {
+        intercambiosRef.current = intercambios;
+    }, [intercambios]);
 
     useEffect(() => {
         const terminados = intercambios.filter(i => !i.activo);
@@ -74,6 +80,7 @@ export const useAsistente = () => {
         abortRef.current = controlador;
         contadorRef.current += 1;
         const id = contadorRef.current;
+        const historial = historialPara(intercambiosRef.current);
         setIntercambios(lista => [...lista.map(i => ({ ...i, activo: false })), { ...INTERCAMBIO_INICIAL, id, pregunta }]);
         const pendientes = [];
         const manejar = (evento) => {
@@ -86,12 +93,14 @@ export const useAsistente = () => {
                 actualizar(id, i => ({ fuentes: [...i.fuentes, evento] }));
             } else if (evento.tipo === 'texto') {
                 actualizar(id, i => ({ texto: i.texto + evento.contenido }));
+            } else if (evento.tipo === 'contexto') {
+                actualizar(id, () => ({ contexto: limpiarContexto(evento) }));
             } else if (evento.tipo === 'error') {
                 actualizar(id, () => ({ error: evento.mensaje }));
             }
         };
         try {
-            await preguntarAsistente(pregunta, { signal: controlador.signal, onEvento: manejar });
+            await preguntarAsistente(pregunta, { signal: controlador.signal, onEvento: manejar, historial });
             await Promise.all(pendientes);
         } catch (err) {
             if (controlador.signal.aborted) return;

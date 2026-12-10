@@ -21,6 +21,15 @@ const limpiarFuente = (f) => ({
     conteo: Number(f?.conteo) || 0,
 });
 
+const textos = (valor) => (Array.isArray(valor) ? valor.filter(v => typeof v === 'string') : []);
+
+export const limpiarContexto = (c) => {
+    if (!c || typeof c !== 'object' || Array.isArray(c)) return null;
+    const contexto = { capas: textos(c.capas), municipio: texto(c.municipio), year: textos(c.year) };
+    const vacio = !contexto.capas.length && !contexto.municipio && !contexto.year.length;
+    return vacio ? null : contexto;
+};
+
 const limpiarIntercambio = (i) => ({
     id: Number(i.id),
     pregunta: texto(i.pregunta),
@@ -29,6 +38,7 @@ const limpiarIntercambio = (i) => ({
     url: texto(i.url),
     fuentes: Array.isArray(i.fuentes) ? i.fuentes.map(limpiarFuente) : [],
     error: texto(i.error),
+    contexto: limpiarContexto(i.contexto),
     activo: false,
     aplicado: false,
 });

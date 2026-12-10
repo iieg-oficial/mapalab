@@ -34,6 +34,7 @@ ETIQUETAS = {
 
 _SHARE_ID = re.compile(r'[?&]s=([A-Za-z0-9_-]+)')
 _LLAMADA_EN_TEXTO = re.compile(r'<tool_call>|<function=')
+TOOLS_CON_CONTEXTO = ('crear_mapa', 'comparar', 'cifras')
 STATS_OLLAMA = ('prompt_eval_count', 'prompt_eval_duration', 'eval_count', 'eval_duration', 'load_duration', 'total_duration', 'done_reason')
 _herramientas: Optional[list[dict]] = None
 
@@ -177,10 +178,26 @@ def _respuesta_temas(texto: str) -> Optional[str]:
     return None
 
 
-async def responder(pregunta: str, opciones: Optional[dict] = None, metricas: Optional[list[dict]] = None) -> AsyncIterator[str]:
+def contexto_de(nombre: str, argumentos: dict) -> Optional[dict]:
+    if nombre not in TOOLS_CON_CONTEXTO:
+        return None
+    capas = argumentos.get('capas') or argumentos.get('capa') or []
+    years = [argumentos.get(k) for k in ('year', 'year_a', 'year_b') if argumentos.get(k)]
+    contexto = {'capas': [capas] if isinstance(capas, str) else list(capas), 'municipio': argumentos.get('municipio'), 'year': years}
+    return {k: v for k, v in contexto.items() if v}
+
+
+async def responder(
+    pregunta: str,
+    historial: Optional[list[dict]] = None,
+    opciones: Optional[dict] = None,
+    metricas: Optional[list[dict]] = None,
+) -> AsyncIterator[str]:
     medidas = metricas if metricas is not None else []
-    mensajes: list[dict] = [{'role': 'user', 'content': f'{INSTRUCCIONES}\n\n{pregunta}'}]
-    evidencia, hubo_mapa, reintentado = [pregunta], False, False
+    previos = historial or []
+    mensajes: list[dict] = [{'role': 'system', 'content': INSTRUCCIONES}, *previos, {'role': 'user', 'content': pregunta}]
+    evidencia, hubo_mapa, reintentado = [pregunta, *(m['content'] for m in previos)], False, False
+    contexto: Optional[dict] = None
     claves: dict[str, str] = {}
     async with httpx.AsyncClient() as cliente:
         try:
@@ -200,6 +217,8 @@ async def responder(pregunta: str, opciones: Optional[dict] = None, metricas: Op
                         mensajes.append({'role': 'user', 'content': guardia.RECORDATORIOS[falla]})
                         continue
                     yield _evento('texto', contenido=guardia.RESPALDOS[falla] if falla else texto)
+                    if contexto:
+                        yield _evento('contexto', **contexto)
                     yield _evento('fin')
                     return
                 for llamada in llamadas:
@@ -215,6 +234,8 @@ async def responder(pregunta: str, opciones: Optional[dict] = None, metricas: Op
                         yield _evento('texto', contenido=directa)
                         yield _evento('fin')
                         return
+                    if not fallo:
+                        contexto = contexto_de(nombre, argumentos) or contexto
                     if not fallo and nombre == 'municipio':
                         claves.update(_claves_de(texto))
                     fuente = None if fallo or nombre != 'cifras' else _fuente_de(texto, claves)

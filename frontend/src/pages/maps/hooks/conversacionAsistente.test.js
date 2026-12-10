@@ -55,4 +55,19 @@ describe('conversacionAsistente', () => {
         borrarConversacion();
         expect(localStorage.getItem(LLAVE_CONVERSACION)).toBeNull();
     });
+
+    it('conserva el contexto limpio y descarta el inválido', () => {
+        guardarConversacion([
+            intercambio(1, { contexto: { capas: ['a', 2, 'b'], municipio: '14101', year: ['2024', null] } }),
+            intercambio(2, { contexto: 'roto' }),
+            intercambio(3, { contexto: { capas: [1], municipio: 5 } }),
+            intercambio(4),
+        ]);
+        expect(leerConversacion().map(i => i.contexto)).toEqual([
+            { capas: ['a', 'b'], municipio: '14101', year: ['2024'] },
+            null,
+            null,
+            null,
+        ]);
+    });
 });

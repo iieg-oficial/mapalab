@@ -1,10 +1,10 @@
 const API_BASE = (import.meta.env.VITE_BACKEND_API_HOST || '/api/').replace(/\/?$/, '/');
 
-export const preguntarAsistente = async (pregunta, { signal, onEvento }) => {
+export const preguntarAsistente = async (pregunta, { signal, onEvento, historial = [] }) => {
     const res = await fetch(`${API_BASE}asistente/`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pregunta }),
+        body: JSON.stringify({ pregunta, historial }),
         signal,
     });
     if (res.status === 503) throw new Error('El asistente no está disponible');
