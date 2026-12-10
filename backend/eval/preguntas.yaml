@@ -1,10 +1,6 @@
 version: 1
 opciones:
   seed: 42
-  temperature: 0.2
-  top_k: 20
-  top_p: 0.95
-  presence_penalty: 1.5
 preguntas:
   - id: mapa-homicidios-tonala
     categoria: mapa

@@ -74,3 +74,25 @@ def test_las_opciones_llegan_a_ollama(simulado) -> None:
 def test_detecta_llamadas_escritas_como_texto() -> None:
     medida = asistente._medida_vuelta(0, STATS, {'content': '<tool_call>{"name": "cifras"}</tool_call>'})
     assert medida['llamada_en_texto']
+
+
+def test_chat_manda_todas_las_opciones_del_modelo(monkeypatch) -> None:
+    enviado: dict = {}
+
+    class Respuesta:
+        def raise_for_status(self) -> None:
+            pass
+
+        def json(self) -> dict:
+            return {'message': {'content': 'ok'}}
+
+    class Cliente:
+        async def post(self, url, json, timeout):
+            enviado.update(json)
+            return Respuesta()
+
+    monkeypatch.setattr(asistente.settings, 'ASISTENTE_OLLAMA_URL', 'http://ollama')
+    asyncio.run(asistente._chat(Cliente(), [], [], {'seed': 7}))
+    assert enviado['options'] == {**asistente.OPCIONES_MODELO, 'seed': 7}
+    assert set(asistente.OPCIONES_MODELO) >= {'num_ctx', 'temperature', 'top_k', 'top_p', 'presence_penalty', 'repeat_penalty'}
+    assert enviado['keep_alive'] == asistente.KEEP_ALIVE and enviado['think'] is False

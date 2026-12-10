@@ -13,6 +13,15 @@ from app.utils.logger import Logger
 MAX_PASOS = 8
 TIMEOUT_OLLAMA_S = 120.0
 TIMEOUT_MCP_S = 60.0
+KEEP_ALIVE = -1
+OPCIONES_MODELO = {
+    'num_ctx': 8192,
+    'temperature': 0.2,
+    'top_k': 20,
+    'top_p': 0.95,
+    'presence_penalty': 1.5,
+    'repeat_penalty': 1.1,
+}
 
 INSTRUCCIONES = (
     'Eres el asistente de MapaLab del IIEG Jalisco. Responde en español, en dos o tres frases. '
@@ -121,8 +130,8 @@ async def _chat(cliente: httpx.AsyncClient, mensajes: list[dict], tools: list[di
         'tools': tools,
         'stream': False,
         'think': False,
-        'keep_alive': '30m',
-        'options': {'num_ctx': 8192, 'temperature': 0.2, **(opciones or {})},
+        'keep_alive': KEEP_ALIVE,
+        'options': {**OPCIONES_MODELO, **(opciones or {})},
     }
     respuesta = await cliente.post(f'{settings.ASISTENTE_OLLAMA_URL.rstrip("/")}/api/chat', json=cuerpo, timeout=TIMEOUT_OLLAMA_S)
     respuesta.raise_for_status()

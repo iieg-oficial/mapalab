@@ -168,7 +168,8 @@ async def correr(archivo: Path, salida: Path, solo: Optional[str]) -> None:
     reporte = {
         'fecha': datetime.now().isoformat(timespec='seconds'),
         'modelo': await _modelo(),
-        'opciones': opciones,
+        'opciones': {**asistente.OPCIONES_MODELO, **opciones},
+        'keep_alive': asistente.KEEP_ALIVE,
         'instrucciones': asistente.huella_instrucciones(),
         'resumen': _resumen(resultados),
         'resultados': resultados,
