@@ -1,4 +1,4 @@
-from app.services.asistente_guardia import RECORDATORIOS, RESPALDOS, limpiar, numeros, problema
+from app.services.asistente_guardia import RECORDATORIOS, RESPALDOS, es_listado, limpiar, numeros, problema
 
 
 def test_una_cifra_que_no_salio_de_ninguna_tool_es_problema() -> None:
@@ -44,7 +44,8 @@ def test_limpiar_no_toca_un_texto_sin_url() -> None:
 
 
 def test_hay_respaldo_para_cada_problema() -> None:
-    assert set(RESPALDOS) == set(RECORDATORIOS) == {'relleno', 'cifra', 'mapa'}
+    assert set(RESPALDOS) == set(RECORDATORIOS) == {'relleno', 'cifra', 'mapa', 'pregunta'}
+    assert RESPALDOS['pregunta'] is None
 
 
 def test_mandar_a_hacer_clic_sin_mapa_es_problema() -> None:
@@ -73,10 +74,42 @@ def test_decir_que_en_el_mapa_se_ven_sin_mapa_es_problema() -> None:
     assert problema('En el mapa puedes ver las escuelas de Zapopan.', '', hubo_mapa=False) == 'mapa'
 
 
-def test_ofrecer_un_mapa_no_es_problema() -> None:
+def test_ofrecer_un_mapa_sin_capas_encontradas_no_es_problema() -> None:
     assert problema('Si quieres verlos en el mapa, dime y te lo preparo.', '', hubo_mapa=False) is None
     assert problema('¿Quieres que el mapa muestre los hospitales?', '', hubo_mapa=False) is None
 
 
+def test_preguntar_con_capas_encontradas_es_problema() -> None:
+    assert problema('Encontré dos capas. ¿Cuál prefieres?', '', hubo_mapa=False, hubo_capas=True) == 'pregunta'
+    assert problema('¿Quieres que el mapa muestre los hospitales?', '', hubo_mapa=False, hubo_capas=True) == 'pregunta'
+
+
+def test_preguntar_despues_de_crear_el_mapa_pasa() -> None:
+    assert problema('Listo. ¿Quieres compararlo con otro año?', '', hubo_mapa=True, hubo_capas=True) is None
+
+
+def test_una_respuesta_sin_pregunta_pasa() -> None:
+    assert problema('Encontré Rezago educativo y Rezago educativo (%).', '', hubo_mapa=False, hubo_capas=True) is None
+
+
+def test_reconoce_las_preguntas_de_listado() -> None:
+    assert es_listado('¿Qué capas hay de educación?') and es_listado('qué hay de salud')
+    assert not es_listado('Muéstrame los hospitales en Tonalá')
+
+
 def test_el_mapa_muestra_con_mapa_creado_pasa() -> None:
     assert problema('El mapa muestra las escuelas de Zapopan.', '', hubo_mapa=True) is None
+
+
+def test_limpiar_quita_la_linea_de_contexto_copiada() -> None:
+    assert limpiar('Mapa de robos en Tonalá.\n[contexto: capas=robos; municipio=Tonalá]') == 'Mapa de robos en Tonalá.'
+
+
+def test_empezar_con_mapa_de_sin_mapa_es_problema() -> None:
+    assert problema('Mapa de Robo a casa habitación en Tonalá.', '', hubo_mapa=False) == 'mapa'
+    assert problema('Mapa con la capa Secretaría de Salud.', '', hubo_mapa=False) == 'mapa'
+    assert problema('Mapa de Robo a casa habitación en Tonalá.', '', hubo_mapa=True) is None
+
+
+def test_decir_que_no_encontro_y_preguntar_pasa() -> None:
+    assert problema('No encontré una capa de marginación. ¿Te refieres a otra?', '', hubo_mapa=False, hubo_capas=True) is None

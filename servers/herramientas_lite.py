@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from datetime import date
 from typing import Optional
 
 from fastmcp import FastMCP
@@ -11,7 +12,7 @@ from servers.busqueda import indice_de_capas
 from servers.estadisticas import layer_stats as _layer_stats
 from servers.herramientas_lectura import buscar_capas_en_arbol
 from servers.municipios import resolve_municipios
-from servers.resolve import MAX_REFERENCIA, es_capa, normalizar
+from servers.resolve import MAX_REFERENCIA, es_capa, normalizar, periodicidad_detallada, resolver_capa
 from servers.servidor import ESCRITURA, LECTURA, TIMEOUT_TOOL_S, como_error_de_tool
 from servers.shares import create_map as _create_map, create_swipe as _create_swipe
 
@@ -29,6 +30,34 @@ mcp_lite = FastMCP(
 
 def _solo(datos: dict, *llaves: str) -> dict:
     return {k: datos[k] for k in llaves if datos.get(k) is not None}
+
+
+def años_de(capa: str) -> list[int]:
+    try:
+        años = sorted(periodicidad_detallada(resolver_capa(capa)['node']))
+    except (ValueError, KeyError, LookupError):
+        return []
+    pasados = [a for a in años if a <= date.today().year]
+    return pasados or años
+
+
+def año_comun(capas: list[str]) -> Optional[str]:
+    temporales = [set(años) for años in map(años_de, capas) if años]
+    comunes = set.intersection(*temporales) if temporales else set()
+    return str(max(comunes)) if comunes else None
+
+
+def años_a_comparar(capa: str, year_a: Optional[str], year_b: Optional[str]) -> tuple[Optional[str], Optional[str]]:
+    if year_a and year_b:
+        return year_a, year_b
+    años = [str(a) for a in años_de(capa)]
+    if len(años) < 2:
+        return year_a, year_b
+    dado = year_a or year_b
+    if not dado:
+        return años[-2], años[-1]
+    otro = años[-1] if dado != años[-1] else años[-2]
+    return (dado, otro) if year_a else (otro, dado)
 
 
 def nombres_claros(arbol: list[dict]) -> dict[str, str]:
@@ -111,11 +140,12 @@ def municipio(
 def cifras(
     capa: str = Field(max_length=MAX_REFERENCIA, description='Id de buscar_capas'),
     municipio: Optional[str] = Field(default=None, max_length=80, description='Municipio para acotar'),
-    year: Optional[str] = Field(default=None, max_length=4, description='Año, ej. 2024'),
+    year: Optional[str] = Field(default=None, max_length=4, description='Año. Vacío: el más reciente'),
     agrupar: Optional[str] = Field(default=None, max_length=64, description='Campo para repartir por clase'),
 ) -> dict:
-    """Cuenta los elementos de una capa; con agrupar, el reparto por clase. Di de qué capa sale la cifra."""
+    """Cuenta los elementos de una capa; con agrupar, el reparto por clase. Regresa el año usado."""
     with como_error_de_tool():
+        year = year or año_comun([capa])
         datos = _layer_stats(layer=capa, field=None, group_by=agrupar, municipio=municipio, municipios=None, year=year, month=None, top=MAX_CLASES)
     capa_resuelta = datos.get('layer') or {}
     capa_id = capa_resuelta.get('id') or capa
@@ -127,22 +157,24 @@ def cifras(
 def crear_mapa(
     capas: list[str] = Field(min_length=1, max_length=MAX_CAPAS, description='Ids de buscar_capas'),
     municipio: Optional[str] = Field(default=None, max_length=80, description='Municipio para filtrar'),
-    year: Optional[str] = Field(default=None, max_length=4, description='Año, ej. 2024'),
+    year: Optional[str] = Field(default=None, max_length=4, description='Año. Vacío: el más reciente'),
 ) -> dict:
-    """Crea un mapa con esas capas y devuelve su url."""
+    """Crea el mapa con esas capas; el visor lo abre solo. Regresa el año usado."""
     with como_error_de_tool():
+        year = year or año_comun(capas)
         datos = _create_map(layers=capas, municipio=municipio, year=year)
-    return _solo(datos, 'url', 'avisos')
+    return {**_solo(datos, 'url', 'avisos'), **({'year': year} if year else {})}
 
 
 @mcp_lite.tool(annotations=ESCRITURA, timeout=TIMEOUT_TOOL_S)
 def comparar(
     capa: str = Field(max_length=MAX_REFERENCIA, description='Id de buscar_capas'),
-    year_a: str = Field(max_length=4, description='Primer año'),
-    year_b: str = Field(max_length=4, description='Segundo año'),
+    year_a: Optional[str] = Field(default=None, max_length=4, description='Primer año. Vacío: el penúltimo'),
+    year_b: Optional[str] = Field(default=None, max_length=4, description='Segundo año. Vacío: el más reciente'),
     municipio: Optional[str] = Field(default=None, max_length=80, description='Municipio para filtrar'),
 ) -> dict:
-    """Compara una capa en dos años, lado a lado, y devuelve su url."""
+    """Compara una capa en dos años, lado a lado; el visor lo abre solo. Regresa los años usados."""
     with como_error_de_tool():
+        year_a, year_b = años_a_comparar(capa, year_a, year_b)
         datos = _create_swipe(layer=capa, year_a=year_a, year_b=year_b, municipio=municipio)
-    return _solo(datos, 'url', 'avisos')
+    return {**_solo(datos, 'url', 'avisos'), 'years': [year_a, year_b]}

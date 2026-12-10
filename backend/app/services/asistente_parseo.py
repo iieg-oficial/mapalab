@@ -27,6 +27,16 @@ def _fuente_de(texto: str, claves: Optional[dict[str, str]] = None) -> Optional[
     return {k: v for k, v in fuente.items() if v is not None}
 
 
+def hay_capas(texto: str) -> bool:
+    try:
+        datos = json.loads(texto)
+    except ValueError:
+        return False
+    if isinstance(datos, dict):
+        datos = datos.get('resultados')
+    return bool(datos) and isinstance(datos, list)
+
+
 def _mapa_de(texto: str) -> Optional[dict]:
     try:
         datos = json.loads(texto)

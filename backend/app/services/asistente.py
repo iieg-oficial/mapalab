@@ -11,7 +11,7 @@ from app.config import settings
 from app.services import asistente_guardia as guardia
 from app.services import asistente_registro as registro
 from app.services import asistente_salud as salud
-from app.services.asistente_parseo import _claves_de, _fuente_de, _mapa_de, _respuesta_temas
+from app.services.asistente_parseo import _claves_de, _fuente_de, _mapa_de, _respuesta_temas, hay_capas
 from app.services.asistente_recorte import MAX_RESULTADO, recortar_resultado
 from app.utils.logger import Logger
 
@@ -29,12 +29,18 @@ OPCIONES_MODELO = {
 }
 
 INSTRUCCIONES = (
-    'Eres el asistente de MapaLab del IIEG Jalisco. Responde en español, en dos o tres frases. '
-    'Usa las tools para buscar capas, contar y crear mapas; no inventes datos, ids ni enlaces. '
-    'Cada cifra va con el nombre de la capa de donde salió. '
-    'Si te piden ver algo en el mapa, termina creando el mapa. No escribas la url del mapa: el visor lo abre solo. '
-    'Solo al final, con las cifras ya devueltas por cifras, puedes ponerlas en una tabla Markdown. '
-    'Si preguntan qué capas o temas hay, usa temas.'
+    'Eres el asistente de MapaLab del IIEG Jalisco. Responde en español.\n'
+    '- Usa las tools; no inventes datos, ids ni enlaces.\n'
+    '- Si piden ver, mostrar, ubicar o dónde hay algo: buscar_capas y después crear_mapa. Crea el mapa, no lo ofrezcas. '
+    'El visor agrega el conteo solo.\n'
+    '- En un seguimiento («¿y en <municipio>?») llama de nuevo crear_mapa con las capas del contexto.\n'
+    '- No preguntes. Sin municipio: todo Jalisco. Sin año: el más reciente. Varias capas: la primera de buscar_capas. '
+    'Di en una frase lo que supusiste y nombra las otras capas.\n'
+    '- Pregunta solo si buscar_capas no encontró nada.\n'
+    '- Para saber qué capas o temas hay usa temas; no hace falta mapa.\n'
+    '- Máximo tres frases o una lista. Sin títulos, saludos ni cierres. No escribas la url: el visor abre el mapa solo.\n'
+    '- Solo si preguntan cuántos: cifras, y la respuesta en una tabla | Capa | Municipio | Año | Conteo |.\n'
+    'Ejemplo: «Mapa de <capa> en <municipio>, <año>. Supuse <supuesto>. También hay <otra capa>.»'
 )
 
 ETIQUETAS = {
@@ -152,6 +158,25 @@ def contexto_de(nombre: str, argumentos: dict) -> Optional[dict]:
     return {k: v for k, v in contexto.items() if v}
 
 
+async def _contar_mapa(cliente: httpx.AsyncClient, argumentos: dict, resultado: str, claves: dict, contadas: set, medidas: list[dict]) -> AsyncIterator[str]:
+    capa = next(iter(argumentos.get('capas') or []), None)
+    if not capa or capa in contadas:
+        return
+    contadas.add(capa)
+    try:
+        year = json.loads(resultado).get('year')
+    except (ValueError, AttributeError):
+        year = None
+    pedido = {k: v for k, v in {'capa': capa, 'municipio': argumentos.get('municipio'), 'year': year or argumentos.get('year')}.items() if v}
+    yield _evento('paso', tool='cifras', etiqueta=ETIQUETAS['cifras'], estado='inicio')
+    completo, fallo = await _llamar_tool(cliente, 'cifras', pedido)
+    medidas.append({**_medida_tool('cifras', pedido, completo, completo, fallo), 'automatica': True})
+    yield _evento('paso', tool='cifras', etiqueta=ETIQUETAS['cifras'], estado='error' if fallo else 'fin')
+    fuente = None if fallo else _fuente_de(recortar_resultado(completo), claves)
+    if fuente:
+        yield _evento('fuente', **fuente)
+
+
 async def responder(
     pregunta: str,
     historial: Optional[list[dict]] = None,
@@ -186,6 +211,7 @@ async def _responder(
     evidencia, hubo_mapa, reintentado = [pregunta, *(m['content'] for m in previos)], False, False
     contexto: Optional[dict] = None
     claves: dict[str, str] = {}
+    hubo_capas, contadas = False, set()
     async with httpx.AsyncClient(headers={HEADER_CONSULTA: id_consulta}) as cliente:
         try:
             tools = await _tools_ollama(cliente)
@@ -202,15 +228,16 @@ async def _responder(
                 llamadas = mensaje.get('tool_calls') or []
                 if not llamadas:
                     texto = guardia.limpiar(mensaje.get('content') or '')
-                    falla = guardia.problema(texto, '\n'.join(evidencia), hubo_mapa)
+                    falla = guardia.problema(texto, '\n'.join(evidencia), hubo_mapa, hubo_capas and not guardia.es_listado(pregunta))
                     medidas.append({'tipo': 'guardia', 'falla': falla, 'reintentado': reintentado})
                     if falla and not reintentado:
                         reintentado = True
                         mensajes.append({'role': 'user', 'content': guardia.RECORDATORIOS[falla]})
                         continue
-                    if falla:
+                    respaldo = guardia.RESPALDOS.get(falla) if falla else None
+                    if respaldo:
                         estado['resultado'] = 'respaldo'
-                    yield _evento('texto', contenido=guardia.RESPALDOS[falla] if falla else texto)
+                    yield _evento('texto', contenido=respaldo or texto)
                     if contexto:
                         yield _evento('contexto', **contexto)
                     yield _evento('fin')
@@ -232,13 +259,18 @@ async def _responder(
                         contexto = contexto_de(nombre, argumentos) or contexto
                     if not fallo and nombre == 'municipio':
                         claves.update(_claves_de(texto))
+                    hubo_capas = hubo_capas or (not fallo and nombre == 'buscar_capas' and hay_capas(texto))
                     fuente = None if fallo or nombre != 'cifras' else _fuente_de(texto, claves)
                     if fuente:
+                        contadas.add(argumentos.get('capa'))
                         yield _evento('fuente', **fuente)
                     mapa = None if fallo else _mapa_de(texto)
                     if mapa:
                         hubo_mapa = True
                         yield _evento('mapa', **mapa)
+                    if mapa and nombre == 'crear_mapa':
+                        async for linea in _contar_mapa(cliente, argumentos, texto, claves, contadas, medidas):
+                            yield linea
                     if nombre != 'buscar_capas':
                         evidencia.append(texto)
                     mensajes.append({'role': 'tool', 'tool_name': nombre, 'content': texto})
