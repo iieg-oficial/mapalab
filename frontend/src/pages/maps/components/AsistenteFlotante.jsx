@@ -32,7 +32,7 @@ const AsistenteFlotante = () => {
     const enZen = !!useZenMode()?.isZenMode;
     const siderFijo = !isMobile && !siderMovil && !enZen && lockMode === 'expanded';
     const izq = `${siderFijo ? ORILLA_SIDER * 2 + expandedWidth : 0}px`;
-    const { intercambios, ocupado, preguntar, limpiar, deshacer } = useAsistente();
+    const { intercambios, ocupado, preguntar, limpiar, deshacer, valorar } = useAsistente();
     const [texto, setTexto] = useState('');
     const inputRef = useRef(null);
     const scrollRef = useRef(null);
@@ -129,6 +129,7 @@ const AsistenteFlotante = () => {
                                         {...intercambio}
                                         ultimo={i === intercambios.length - 1}
                                         onDeshacer={() => deshacer(intercambio.id)}
+                                        onValorar={valor => valorar(intercambio.id, valor)}
                                     />
                                 </div>
                             ))}

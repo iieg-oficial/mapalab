@@ -25,6 +25,7 @@ _MAX_CUERPO_LEIDO = 256 * 1024
 _LARGOS = {'method': 40, 'tool': 80, 'client_name': 80, 'client_version': 40}
 _MARCA_ERROR = b'"isError":true'
 _PRODUCTO_UA = re.compile(r'[A-Za-z0-9._-]{1,36}')
+_ID_CONSULTA = re.compile(r'^[0-9a-f]{16}$')
 
 
 @dataclass
@@ -40,6 +41,7 @@ class McpEventRecord:
     ip_hash: Optional[str] = None
     client_name: Optional[str] = None
     client_version: Optional[str] = None
+    id_consulta: Optional[str] = None
 
     def to_payload(self) -> dict:
         return {
@@ -54,6 +56,7 @@ class McpEventRecord:
             'ipHash': self.ip_hash,
             'clientName': self.client_name,
             'clientVersion': self.client_version,
+            'idConsulta': self.id_consulta,
         }
 
 
@@ -204,6 +207,7 @@ class MCPTelemetryMiddleware:
 
         headers = {k.decode('latin-1').lower(): v.decode('latin-1') for k, v in scope.get('headers', [])}
         session_id = headers.get('mcp-session-id')
+        id_consulta = headers.get('x-id-consulta') if _ID_CONSULTA.match(headers.get('x-id-consulta') or '') else None
         if not client_name:
             client_name = _producto_de_agente(headers.get('user-agent'))
         state = {'status': 0, 'bytes_out': 0, 'tool_error': False}
@@ -237,6 +241,7 @@ class MCPTelemetryMiddleware:
                 ip_hash=None,
                 client_name=_recortar(client_name, 'client_name'),
                 client_version=_recortar(client_version, 'client_version'),
+                id_consulta=id_consulta,
             ))
 
 

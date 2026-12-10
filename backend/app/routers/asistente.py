@@ -1,10 +1,12 @@
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 
-from app.services import asistente
+from app.services import asistente, asistente_registro
+from app.services.share_service import hash_ip
+from app.utils.client_ip import get_client_ip
 
 router = APIRouter(prefix='/asistente', tags=['Asistente'])
 
@@ -33,13 +35,23 @@ class Pregunta(BaseModel):
         return historial
 
 
+class Valoracion(BaseModel):
+    id_consulta: str = Field(pattern=r'^[0-9a-f]{16}$')
+    valor: Literal[1, -1]
+
+
 @router.post('/')
-async def preguntar(cuerpo: Pregunta) -> StreamingResponse:
+async def preguntar(cuerpo: Pregunta, request: Request) -> StreamingResponse:
     if not asistente.disponible():
         raise HTTPException(status_code=503, detail='El asistente no está configurado.')
     historial = [{'role': m.role, 'content': m.content.strip()} for m in cuerpo.historial]
     return StreamingResponse(
-        asistente.responder(cuerpo.pregunta.strip(), historial=historial),
+        asistente.responder(cuerpo.pregunta.strip(), historial=historial, ip_hash=hash_ip(get_client_ip(request))),
         media_type='application/x-ndjson',
         headers={'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no'},
     )
+
+
+@router.post('/valoracion', status_code=204)
+async def valorar(cuerpo: Valoracion) -> None:
+    asistente_registro.valorar(cuerpo.id_consulta, cuerpo.valor)

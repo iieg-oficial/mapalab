@@ -42,14 +42,14 @@ class VentanaEventos:
         fresh = [e for e in events if isinstance(e, dict) and float(e.get('ts', 0)) >= cutoff]
         return fresh[-self._max_events:]
 
-    def record(self, tipo: str) -> None:
+    def record(self, tipo: str, **datos: Any) -> None:
         now = time.time()
         try:
             with open(self._path, 'a+') as handle:
                 fcntl.flock(handle, fcntl.LOCK_EX)
                 try:
                     events = self._prune(self._read_locked(handle), now)
-                    events.append({'ts': now, 'type': tipo})
+                    events.append({**datos, 'ts': now, 'type': tipo})
                     handle.seek(0)
                     handle.truncate()
                     json.dump(events, handle)
@@ -59,6 +59,14 @@ class VentanaEventos:
             return
 
     def por_tipo(self) -> tuple[int, dict[str, int]]:
+        events = self.eventos()
+        by_type: dict[str, int] = {}
+        for event in events:
+            key = str(event.get('type') or 'unknown')
+            by_type[key] = by_type.get(key, 0) + 1
+        return len(events), by_type
+
+    def eventos(self) -> list[dict[str, Any]]:
         now = time.time()
         events: list[dict[str, Any]] = []
         try:
@@ -71,9 +79,4 @@ class VentanaEventos:
                         fcntl.flock(handle, fcntl.LOCK_UN)
         except OSError:
             events = []
-
-        by_type: dict[str, int] = {}
-        for event in events:
-            key = str(event.get('type') or 'unknown')
-            by_type[key] = by_type.get(key, 0) + 1
-        return len(events), by_type
+        return events

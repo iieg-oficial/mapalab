@@ -70,4 +70,21 @@ describe('conversacionAsistente', () => {
             null,
         ]);
     });
+
+    it('conserva idConsulta y valoracion válidos y limpia los inválidos', () => {
+        guardarConversacion([
+            intercambio(1, { idConsulta: '0123456789abcdef', valoracion: 1 }),
+            intercambio(2, { idConsulta: '0123456789ABCDEF', valoracion: -1 }),
+            intercambio(3, { idConsulta: '<script>', valoracion: 5 }),
+            intercambio(4, { idConsulta: 42, valoracion: '1' }),
+            intercambio(5),
+        ]);
+        expect(leerConversacion().map(({ idConsulta, valoracion }) => ({ idConsulta, valoracion }))).toEqual([
+            { idConsulta: '0123456789abcdef', valoracion: 1 },
+            { idConsulta: '', valoracion: -1 },
+            { idConsulta: '', valoracion: 0 },
+            { idConsulta: '', valoracion: 0 },
+            { idConsulta: '', valoracion: 0 },
+        ]);
+    });
 });

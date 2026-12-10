@@ -1,12 +1,12 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
-import { preguntarAsistente } from '@services/asistenteService';
+import { preguntarAsistente, valorarRespuesta } from '@services/asistenteService';
 import { fetchShare } from '@services/shareService';
 import { useShareDeserializer } from '@pages/maps/hooks/useShareDeserializer';
 import { useShareSerializer } from '@pages/maps/hooks/useShareSerializer';
 import { historialPara } from '@pages/maps/hooks/historialAsistente';
 import { borrarConversacion, guardarConversacion, leerConversacion, limpiarContexto } from '@pages/maps/hooks/conversacionAsistente';
 
-const INTERCAMBIO_INICIAL = { pasos: [], texto: '', url: '', fuentes: [], error: '', activo: true, aplicado: false, contexto: null };
+const INTERCAMBIO_INICIAL = { pasos: [], texto: '', url: '', fuentes: [], error: '', activo: true, aplicado: false, contexto: null, idConsulta: '', valoracion: 0 };
 
 const FORMATO = new Intl.NumberFormat('es-MX');
 
@@ -84,7 +84,9 @@ export const useAsistente = () => {
         setIntercambios(lista => [...lista.map(i => ({ ...i, activo: false })), { ...INTERCAMBIO_INICIAL, id, pregunta }]);
         const pendientes = [];
         const manejar = (evento) => {
-            if (evento.tipo === 'paso') {
+            if (evento.tipo === 'consulta') {
+                actualizar(id, () => ({ idConsulta: evento.id }));
+            } else if (evento.tipo === 'paso') {
                 actualizar(id, i => ({ pasos: actualizarPaso(i.pasos, evento) }));
             } else if (evento.tipo === 'mapa') {
                 actualizar(id, () => ({ url: evento.url }));
@@ -117,7 +119,20 @@ export const useAsistente = () => {
         actualizar(id, () => ({ aplicado: false }));
     }, [deserialize, actualizar]);
 
+    const valorar = useCallback(async (id, valor) => {
+        const intercambio = intercambiosRef.current.find(i => i.id === id);
+        if (!intercambio?.idConsulta || intercambio.valoracion === valor) return;
+        const anterior = intercambio.valoracion;
+        intercambiosRef.current = intercambiosRef.current.map(i => (i.id === id ? { ...i, valoracion: valor } : i));
+        actualizar(id, () => ({ valoracion: valor }));
+        try {
+            await valorarRespuesta(intercambio.idConsulta, valor);
+        } catch {
+            actualizar(id, i => (i.valoracion === valor ? { valoracion: anterior } : {}));
+        }
+    }, [actualizar]);
+
     const ocupado = intercambios.some(i => i.activo);
 
-    return { intercambios, ocupado, preguntar, limpiar, deshacer };
+    return { intercambios, ocupado, preguntar, limpiar, deshacer, valorar };
 };

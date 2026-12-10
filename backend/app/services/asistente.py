@@ -1,12 +1,17 @@
 import hashlib
 import json
 import re
+import time
+import uuid
 from typing import Any, AsyncIterator, Optional
 
 import httpx
 
 from app.config import settings
 from app.services import asistente_guardia as guardia
+from app.services import asistente_registro as registro
+from app.services import asistente_salud as salud
+from app.services.asistente_parseo import _claves_de, _fuente_de, _mapa_de, _respuesta_temas
 from app.services.asistente_recorte import MAX_RESULTADO, recortar_resultado
 from app.utils.logger import Logger
 
@@ -41,8 +46,8 @@ ETIQUETAS = {
     'comparar': 'Armando el comparador',
 }
 
-_SHARE_ID = re.compile(r'[?&]s=([A-Za-z0-9_-]+)')
 _LLAMADA_EN_TEXTO = re.compile(r'<tool_call>|<function=')
+HEADER_CONSULTA = 'X-Id-Consulta'
 TOOLS_CON_CONTEXTO = ('crear_mapa', 'comparar', 'cifras')
 STATS_OLLAMA = ('prompt_eval_count', 'prompt_eval_duration', 'eval_count', 'eval_duration', 'load_duration', 'total_duration', 'done_reason')
 _herramientas: Optional[list[dict]] = None
@@ -138,55 +143,6 @@ async def _chat(cliente: httpx.AsyncClient, mensajes: list[dict], tools: list[di
     return respuesta.json()
 
 
-def _claves_de(texto: str) -> dict[str, str]:
-    try:
-        datos = json.loads(texto)
-    except ValueError:
-        return {}
-    return {str(m['clave']): m['nombre'] for m in datos if isinstance(m, dict) and 'clave' in m and 'nombre' in m} if isinstance(datos, list) else {}
-
-
-def _fuente_de(texto: str, claves: Optional[dict[str, str]] = None) -> Optional[dict]:
-    try:
-        datos = json.loads(texto)
-    except ValueError:
-        return None
-    if not isinstance(datos, dict) or 'conteo' not in datos:
-        return None
-    filtros = datos.get('filtros') or {}
-    municipio = filtros.get('municipio')
-    municipio = (claves or {}).get(str(municipio), municipio)
-    fuente = {'capa': datos.get('capa'), 'id': datos.get('id'), 'conteo': datos['conteo'], 'municipio': municipio, 'year': filtros.get('year')}
-    return {k: v for k, v in fuente.items() if v is not None}
-
-
-def _mapa_de(texto: str) -> Optional[dict]:
-    try:
-        datos = json.loads(texto)
-    except ValueError:
-        return None
-    url = datos.get('url') if isinstance(datos, dict) else None
-    encontrado = _SHARE_ID.search(url or '')
-    return {'id': encontrado.group(1), 'url': url} if encontrado else None
-
-
-def _respuesta_temas(texto: str) -> Optional[str]:
-    try:
-        datos = json.loads(texto)
-    except ValueError:
-        return None
-    if not isinstance(datos, dict):
-        return None
-    if 'temas' in datos:
-        lineas = [f"- **{t['tema']}** ({t['capas']} capas)" + (f": {', '.join(t['subtemas'])}" if t.get('subtemas') else '') for t in datos['temas']]
-        return 'Estos son los temas del visor:\n\n' + '\n'.join(lineas) + '\n\nPregúntame por uno para ver sus capas.'
-    if 'tema' in datos:
-        lineas = [f"- **{s['subtema']}** ({s['capas']} capas)" for s in datos.get('subtemas') or []]
-        lineas += [f"- {c['nombre']}" for c in datos.get('capas') or []]
-        return f"En **{datos['tema']}** hay:\n\n" + '\n'.join(lineas)
-    return None
-
-
 def contexto_de(nombre: str, argumentos: dict) -> Optional[dict]:
     if nombre not in TOOLS_CON_CONTEXTO:
         return None
@@ -201,21 +157,48 @@ async def responder(
     historial: Optional[list[dict]] = None,
     opciones: Optional[dict] = None,
     metricas: Optional[list[dict]] = None,
+    ip_hash: Optional[str] = None,
 ) -> AsyncIterator[str]:
+    id_consulta = uuid.uuid4().hex[:16]
+    estado: dict[str, Any] = {'resultado': 'ok', 'modelo': {'nombre': settings.ASISTENTE_MODELO}}
     medidas = metricas if metricas is not None else []
+    inicio = time.monotonic()
+    yield _evento('consulta', id=id_consulta)
+    async for linea in _responder(pregunta, historial, opciones, medidas, id_consulta, estado):
+        yield linea
+    latencia_ms = int((time.monotonic() - inicio) * 1000)
+    salud.record(estado['resultado'], latencia_ms)
+    registro.registrar(registro.consulta_de(
+        id_consulta, pregunta, historial or [], medidas, estado['resultado'], latencia_ms, ip_hash, estado['modelo'], huella_instrucciones(),
+    ))
+
+
+async def _responder(
+    pregunta: str,
+    historial: Optional[list[dict]],
+    opciones: Optional[dict],
+    medidas: list[dict],
+    id_consulta: str,
+    estado: dict,
+) -> AsyncIterator[str]:
     previos = historial or []
     mensajes: list[dict] = [{'role': 'system', 'content': INSTRUCCIONES}, *previos, {'role': 'user', 'content': pregunta}]
     evidencia, hubo_mapa, reintentado = [pregunta, *(m['content'] for m in previos)], False, False
     contexto: Optional[dict] = None
     claves: dict[str, str] = {}
-    async with httpx.AsyncClient() as cliente:
+    async with httpx.AsyncClient(headers={HEADER_CONSULTA: id_consulta}) as cliente:
         try:
             tools = await _tools_ollama(cliente)
+            if registro.activo():
+                estado['modelo'] = await registro.modelo_info(cliente)
+            desde = 1
             for vuelta in range(MAX_PASOS + 1):
                 datos = await _chat(cliente, mensajes, tools, opciones)
                 mensaje = datos['message']
                 medidas.append(_medida_vuelta(vuelta, datos, mensaje))
+                medidas.append({'tipo': 'traza', 'vuelta': vuelta, 'entrada': mensajes[desde:], 'respuesta': mensaje})
                 mensajes.append(mensaje)
+                desde = len(mensajes)
                 llamadas = mensaje.get('tool_calls') or []
                 if not llamadas:
                     texto = guardia.limpiar(mensaje.get('content') or '')
@@ -225,6 +208,8 @@ async def responder(
                         reintentado = True
                         mensajes.append({'role': 'user', 'content': guardia.RECORDATORIOS[falla]})
                         continue
+                    if falla:
+                        estado['resultado'] = 'respaldo'
                     yield _evento('texto', contenido=guardia.RESPALDOS[falla] if falla else texto)
                     if contexto:
                         yield _evento('contexto', **contexto)
@@ -257,7 +242,9 @@ async def responder(
                     if nombre != 'buscar_capas':
                         evidencia.append(texto)
                     mensajes.append({'role': 'tool', 'tool_name': nombre, 'content': texto})
+            estado['resultado'] = 'respaldo'
             yield _evento('texto', contenido='No alcancé a terminar. Prueba con una pregunta más concreta.')
             yield _evento('fin')
         except httpx.HTTPError as exc:
+            estado['resultado'] = 'error'
             yield _evento('error', mensaje=f'El asistente no está disponible ({type(exc).__name__}).')

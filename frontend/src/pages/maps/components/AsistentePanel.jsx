@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import Icon from '@components/Icon';
 import Loading from '@components/Loading';
+import AsistenteValoracion from '@pages/maps/components/AsistenteValoracion';
 import { lineaFuente } from '@pages/maps/hooks/useAsistente';
 import { CONTENEDOR_ITEM_CAPA, RELLENO_ITEM_CAPA } from '@constants/panelCapas';
 
@@ -16,7 +17,7 @@ const EstadoPaso = ({ estado }) => {
     return <Icon name="done" className="size-4 text-[#703088]" />;
 };
 
-const AsistentePanel = ({ pregunta, pasos, texto, url, fuentes = [], error, activo, aplicado, ultimo, onDeshacer }) => {
+const AsistentePanel = ({ pregunta, pasos, texto, url, fuentes = [], error, activo, aplicado, ultimo, idConsulta, valoracion = 0, onDeshacer, onValorar }) => {
     const [copiado, setCopiado] = useState(false);
     const timerRef = useRef(null);
 
@@ -33,6 +34,7 @@ const AsistentePanel = ({ pregunta, pasos, texto, url, fuentes = [], error, acti
         }
     };
 
+    const valorable = !activo && Boolean(idConsulta) && Boolean(texto) && !error && Boolean(onValorar);
     const pensando = activo && pasos.length === 0 && !texto && !error;
 
     return (
@@ -68,10 +70,11 @@ const AsistentePanel = ({ pregunta, pasos, texto, url, fuentes = [], error, acti
                 )}
                 {error && <p className={`${ESTADO} text-red-600`}>{error}</p>}
                 {!activo && !texto && !error && pasos.length === 0 && <p className={`${ESTADO} text-[#191919]/75`}>Sin respuesta</p>}
-                {(url || (aplicado && ultimo)) && (
-                    <div className="flex flex-wrap gap-2">
+                {(url || (aplicado && ultimo) || valorable) && (
+                    <div className="flex flex-wrap items-center gap-2">
                         {url && <button type="button" onClick={copiar} className={PILL}>{copiado ? 'Enlace copiado' : 'Copiar enlace'}</button>}
                         {aplicado && ultimo && <button type="button" onClick={onDeshacer} className={PILL}>Deshacer</button>}
+                        {valorable && <AsistenteValoracion valoracion={valoracion} onValorar={onValorar} />}
                     </div>
                 )}
             </div>

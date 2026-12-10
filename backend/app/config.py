@@ -53,6 +53,11 @@ class Settings(BaseSettings):
     ASISTENTE_OLLAMA_URL: Optional[str] = Field(default=None)
     ASISTENTE_MODELO: Optional[str] = Field(default=None)
     ASISTENTE_MCP_URL: Optional[str] = Field(default=None)
+    ASISTENTE_SALUD_VENTANA_MINUTOS: int = Field(default=30)
+    ASISTENTE_SALUD_P95_MAX_S: float = Field(default=45.0)
+    ASISTENTE_SALUD_RESPALDOS_MAX: int = Field(default=5)
+    ASISTENTE_SALUD_ERRORES_MAX: int = Field(default=3)
+    ASISTENTE_REGISTRO: bool = Field(default=False)
 
     @field_validator('CORS_ORIGINS', mode='before')
     @classmethod

@@ -14,6 +14,8 @@ from app.services.api_key_quota import flush_to_mariachi
 from app.services.embed_telemetria import flush_to_mariachi as flush_telemetria
 from app.services.client_error_tracker import snapshot as client_error_snapshot
 from app.services.embed_abuse_tracker import snapshot as embed_abuse_snapshot
+from app.services.asistente_salud import snapshot as asistente_snapshot
+from app.services.asistente_registro import flush_to_mariachi as flush_asistente
 from app.services.scheduler_service import SchedulerService
 from app.services.periodicity_service import PeriodicityService
 from app.consts.databases import DatabaseType
@@ -53,6 +55,9 @@ async def _quota_flush_loop() -> None:
             telemetria = await asyncio.to_thread(flush_telemetria)
             if telemetria:
                 Logger.info(f"embed.telemetria.flushed rows={telemetria}")
+            asistente_enviados = await asyncio.to_thread(flush_asistente)
+            if asistente_enviados:
+                Logger.info(f"asistente.registro.flushed rows={asistente_enviados}")
         except asyncio.CancelledError:
             break
         except Exception as exc:
@@ -169,6 +174,7 @@ def ontoy():
 
     checks['client_errors'] = client_error_snapshot()
     checks['embeds'] = embed_abuse_snapshot()
+    checks['asistente'] = asistente_snapshot()
 
     severity = {'ok': 0, 'degraded': 1, 'down': 2}
     status = max(

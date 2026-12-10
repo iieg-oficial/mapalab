@@ -30,6 +30,12 @@ export const limpiarContexto = (c) => {
     return vacio ? null : contexto;
 };
 
+const ID_CONSULTA = /^[0-9a-f]{16}$/;
+
+const limpiarIdConsulta = (valor) => (typeof valor === 'string' && ID_CONSULTA.test(valor) ? valor : '');
+
+const limpiarValoracion = (valor) => (valor === 1 || valor === -1 ? valor : 0);
+
 const limpiarIntercambio = (i) => ({
     id: Number(i.id),
     pregunta: texto(i.pregunta),
@@ -39,6 +45,8 @@ const limpiarIntercambio = (i) => ({
     fuentes: Array.isArray(i.fuentes) ? i.fuentes.map(limpiarFuente) : [],
     error: texto(i.error),
     contexto: limpiarContexto(i.contexto),
+    idConsulta: limpiarIdConsulta(i.idConsulta),
+    valoracion: limpiarValoracion(i.valoracion),
     activo: false,
     aplicado: false,
 });

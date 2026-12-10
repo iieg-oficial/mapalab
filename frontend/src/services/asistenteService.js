@@ -30,3 +30,12 @@ export const preguntarAsistente = async (pregunta, { signal, onEvento, historial
     }
     emitir(pendiente + decoder.decode());
 };
+
+export const valorarRespuesta = async (idConsulta, valor) => {
+    const res = await fetch(`${API_BASE}asistente/valoracion`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id_consulta: idConsulta, valor }),
+    });
+    if (!res.ok) throw new Error('No se pudo guardar la valoración');
+};
