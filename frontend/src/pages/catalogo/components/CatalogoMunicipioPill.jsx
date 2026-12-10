@@ -17,7 +17,7 @@ const CatalogoMunicipioPill = ({ municipio }) => {
     const { active, scope, scopeLabel, sourceId, exit } = municipio;
     const conFiltro = active && !!scope?.type;
     useOutsideClick([contenedorRef], () => setAbierto(false));
-    const etiqueta = !conFiltro ? SIN_FILTRO : scope.type === SCOPE_TYPES.ZMG ? 'ZMG' : scopeLabel;
+    const etiqueta = !conFiltro ? SIN_FILTRO : scope.type === SCOPE_TYPES.ZMG ? 'AMG' : scopeLabel;
 
     const alternar = () => {
         if (!abierto) trackMunicipioPanelOpen({ source: sourceId, active });
@@ -26,7 +26,7 @@ const CatalogoMunicipioPill = ({ municipio }) => {
 
     return (
         <div ref={contenedorRef} className={`group relative flex items-center gap-1.5 h-10 px-1.5 bg-white rounded-full ${PANEL_SHADOW}`}>
-            <Tooltip content="Ver un municipio, una región o la ZMG" placement="right" delay={300}>
+            <Tooltip content="Ver un municipio, una región o el AMG" placement="right" delay={300}>
                 <button
                     type="button"
                     onClick={alternar}

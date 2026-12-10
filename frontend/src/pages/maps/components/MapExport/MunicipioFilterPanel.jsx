@@ -11,7 +11,7 @@ import { SCOPE_TYPES, ZMG_LABEL, ZMG_CLAVES } from '@pages/maps/hooks/useMunicip
 const TABS = [
     { id: SCOPE_TYPES.MUNICIPIO, label: 'Municipios', titulo: 'Vista por municipio', tooltip: 'Enfoca el mapa en uno o varios municipios' },
     { id: SCOPE_TYPES.REGION, label: 'Regiones', titulo: 'Vista por región', tooltip: 'Enfoca el mapa en una región del estado' },
-    { id: SCOPE_TYPES.ZMG, label: 'ZMG', titulo: 'Vista metropolitana', tooltip: 'Enfoca el mapa en la Zona Metropolitana de Guadalajara' },
+    { id: SCOPE_TYPES.ZMG, label: 'AMG', titulo: 'Vista metropolitana', tooltip: 'Enfoca el mapa en el Área Metropolitana de Guadalajara' },
 ];
 
 const normalize = (str) => String(str || '')
@@ -168,7 +168,7 @@ const MunicipioFilterPanel = ({ municipioMode, onClose }) => {
         if (tab === SCOPE_TYPES.ZMG) {
             return [{
                 key: ZMG_LABEL,
-                label: 'ZMG — Zona Metropolitana de Guadalajara',
+                label: 'AMG — Área Metropolitana de Guadalajara',
                 valor: ZMG_LABEL,
                 pie: <PieZmg otros={otrosZmg} />,
             }];
