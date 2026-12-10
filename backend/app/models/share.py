@@ -15,6 +15,7 @@ class MapShare(LayerBase):
     __tablename__ = 'map_shares'
     __table_args__ = (
         CheckConstraint("kind IN ('single','swipe')", name='ck_map_shares_kind'),
+        CheckConstraint("origen IN ('visor','mcp','asistente','evaluacion')", name='ck_map_shares_origen'),
         {'schema': 'mapalab'},
     )
 
@@ -27,3 +28,4 @@ class MapShare(LayerBase):
     access_count = Column(Integer, nullable=False, server_default='0')
     pinned_until = Column(DateTime(timezone=True), nullable=True)
     created_ip_hash = Column(String(64), nullable=True)
+    origen = Column(String(12), nullable=False, server_default='visor')

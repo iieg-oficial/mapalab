@@ -7,12 +7,17 @@ from pydantic import BaseModel, Field, field_validator
 from app.services import asistente, asistente_registro
 from app.services.share_service import hash_ip
 from app.utils.client_ip import get_client_ip
+from app.utils.rate_limiter import RateLimiter
 
 router = APIRouter(prefix='/asistente', tags=['Asistente'])
 
 MAX_MENSAJES = 6
 MAX_CARACTERES_MENSAJE = 800
 MAX_CARACTERES_HISTORIAL = 4000
+LIMITE_PREGUNTAS = 20
+VENTANA_LIMITE_S = 600.0
+
+_limite = RateLimiter(LIMITE_PREGUNTAS, VENTANA_LIMITE_S)
 
 
 class Mensaje(BaseModel):
@@ -44,9 +49,12 @@ class Valoracion(BaseModel):
 async def preguntar(cuerpo: Pregunta, request: Request) -> StreamingResponse:
     if not asistente.disponible():
         raise HTTPException(status_code=503, detail='El asistente no está configurado.')
+    ip = get_client_ip(request)
+    if not _limite.hit(ip or 'desconocida'):
+        raise HTTPException(status_code=429, detail='Hiciste muchas preguntas seguidas. Intenta en unos minutos.')
     historial = [{'role': m.role, 'content': m.content.strip()} for m in cuerpo.historial]
     return StreamingResponse(
-        asistente.responder(cuerpo.pregunta.strip(), historial=historial, ip_hash=hash_ip(get_client_ip(request))),
+        asistente.responder(cuerpo.pregunta.strip(), historial=historial, ip_hash=hash_ip(ip)),
         media_type='application/x-ndjson',
         headers={'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no'},
     )

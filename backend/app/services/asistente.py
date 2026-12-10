@@ -55,6 +55,7 @@ ETIQUETAS = {
 }
 
 HEADER_CONSULTA = 'X-Id-Consulta'
+HEADER_ORIGEN = 'X-Origen-Mapa'
 TOOLS_CON_CONTEXTO = ('crear_mapa', 'comparar', 'cifras')
 STATS_OLLAMA = ('prompt_eval_count', 'prompt_eval_duration', 'eval_count', 'eval_duration', 'load_duration', 'total_duration', 'done_reason')
 
@@ -151,13 +152,14 @@ async def responder(
     opciones: Optional[dict] = None,
     metricas: Optional[list[dict]] = None,
     ip_hash: Optional[str] = None,
+    origen: str = 'asistente',
 ) -> AsyncIterator[str]:
     id_consulta = uuid.uuid4().hex[:16]
     estado: dict[str, Any] = {'resultado': 'ok', 'modelo': {'nombre': settings.ASISTENTE_MODELO}}
     medidas = metricas if metricas is not None else []
     inicio = time.monotonic()
     yield _evento('consulta', id=id_consulta)
-    async for linea in _responder(pregunta, historial, opciones, medidas, id_consulta, estado):
+    async for linea in _responder(pregunta, historial, opciones, medidas, {HEADER_CONSULTA: id_consulta, HEADER_ORIGEN: origen}, estado):
         yield linea
     latencia_ms = int((time.monotonic() - inicio) * 1000)
     salud.record(estado['resultado'], latencia_ms)
@@ -171,7 +173,7 @@ async def _responder(
     historial: Optional[list[dict]],
     opciones: Optional[dict],
     medidas: list[dict],
-    id_consulta: str,
+    cabeceras: dict[str, str],
     estado: dict,
 ) -> AsyncIterator[str]:
     previos = historial or []
@@ -180,7 +182,7 @@ async def _responder(
     contexto: Optional[dict] = None
     claves: dict[str, str] = {}
     hubo_capas, hubo_tools, contadas = False, False, set()
-    async with httpx.AsyncClient(headers={HEADER_CONSULTA: id_consulta}) as cliente:
+    async with httpx.AsyncClient(headers=cabeceras) as cliente:
         try:
             motivo = await alcance.motivo(pregunta, previos, lambda texto: _hay_capas_para(cliente, texto))
             medidas.append({'tipo': 'filtro', 'motivo': motivo})

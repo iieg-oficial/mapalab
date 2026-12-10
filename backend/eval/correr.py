@@ -12,6 +12,9 @@ import httpx
 import yaml
 
 from app.config import settings
+from app.consts.databases import DatabaseType
+from app.databases.factory import DatabaseFactory
+from app.repositories.share_repository import ShareRepository
 from app.services import asistente
 from app.services.asistente_alcance import FUERA
 
@@ -21,6 +24,8 @@ MAX_MENSAJE = 800
 ACCIONES = {'crear_mapa', 'cifras', 'comparar'}
 _PREGUNTA_FINAL = re.compile(r'\?\s*$|\b(?:si quieres|¿quieres|puedo (?:crear|armar|preparar|mostrar))', re.IGNORECASE)
 _CODIGO = re.compile(r'```')
+
+ORIGEN = 'evaluacion'
 
 
 async def _modelo() -> dict:
@@ -54,7 +59,7 @@ async def _turno(pregunta: str, opciones: dict, previos: list[dict]) -> dict:
     metricas: list[dict] = []
     eventos: list[dict] = []
     inicio = time.perf_counter()
-    async for linea in asistente.responder(pregunta, historial=_historial(previos), opciones=opciones, metricas=metricas):
+    async for linea in asistente.responder(pregunta, historial=_historial(previos), opciones=opciones, metricas=metricas, origen=ORIGEN):
         eventos.append(json.loads(linea))
     return {'pregunta': pregunta, 'segundos': round(time.perf_counter() - inicio, 2), 'eventos': eventos, 'metricas': metricas}
 
@@ -156,6 +161,13 @@ def _tabla(resultados: list[dict]) -> str:
     return '\n'.join(filas)
 
 
+def _borrar_shares(ids: list[str]) -> int:
+    with DatabaseFactory.get_connection(DatabaseType.MAPALAB).get_session() as session:
+        borrados = ShareRepository.borrar_de_origen(session, sorted(set(ids)), ORIGEN)
+        session.commit()
+    return borrados
+
+
 async def correr(archivo: Path, salida: Path, solo: Optional[str]) -> None:
     datos = yaml.safe_load(archivo.read_text(encoding='utf-8'))
     opciones = datos['opciones']
@@ -177,6 +189,7 @@ async def correr(archivo: Path, salida: Path, solo: Optional[str]) -> None:
         'keep_alive': asistente.KEEP_ALIVE,
         'instrucciones': asistente.huella_instrucciones(),
         'resumen': _resumen(resultados),
+        'shares_borrados': _borrar_shares([s for r in resultados for s in r['shares']]),
         'resultados': resultados,
     }
     salida.mkdir(parents=True, exist_ok=True)

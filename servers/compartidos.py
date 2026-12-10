@@ -4,6 +4,8 @@ import os
 from typing import Any, Optional
 from urllib.parse import quote
 
+from fastmcp.server.dependencies import get_http_headers
+
 from app.consts.databases import DatabaseType
 from app.databases.factory import DatabaseFactory
 from app.repositories.share_repository import ShareRepository
@@ -13,6 +15,8 @@ from app.utils.logger import Logger
 from servers.blindaje import ES_BETA
 from servers.municipios import bbox_de_municipios
 
+HEADER_ORIGEN = 'x-origen-mapa'
+ORIGENES_DECLARABLES = ('asistente', 'evaluacion')
 VISTA_JALISCO = {'zoom': 7.5, 'lat': 20.6, 'lon': -103.4}
 ZOOM_POR_EXTENSION = ((4, 7), (2, 8), (1, 9), (0.5, 10), (0.2, 11))
 
@@ -33,6 +37,11 @@ def _build_embed_html(share_id: str, height: int = 500) -> str:
     )
 
 
+def origen_de_la_peticion() -> str:
+    declarado = (get_http_headers().get(HEADER_ORIGEN) or '').strip().lower()
+    return declarado if declarado in ORIGENES_DECLARABLES else 'mcp'
+
+
 def _persist_share(envelope: dict) -> dict:
     kind, payload = validate_payload(envelope)
     share_id = hash_id(payload, kind)
@@ -45,6 +54,7 @@ def _persist_share(envelope: dict) -> dict:
             kind=kind,
             schema_version=CURRENT_SCHEMA_VERSION,
             created_ip_hash=None,
+            origen=origen_de_la_peticion(),
         )
         session.commit()
         resultado = {'id': share.id, 'kind': share.kind, 'url': _build_share_url(share.id)}
