@@ -8,7 +8,7 @@ from fastmcp import FastMCP
 from pydantic import Field
 
 from app.services.layer_tree_service import get_cached_state
-from servers.busqueda import indice_de_capas
+from servers.busqueda import hojas_visibles, indice_de_capas, indice_de_nodos
 from servers.estadisticas import layer_stats as _layer_stats
 from servers.herramientas_lectura import buscar_capas_en_arbol
 from servers.municipios import resolve_municipios
@@ -30,6 +30,28 @@ mcp_lite = FastMCP(
 
 def _solo(datos: dict, *llaves: str) -> dict:
     return {k: datos[k] for k in llaves if datos.get(k) is not None}
+
+
+def _arbol() -> list[dict]:
+    return get_cached_state()['tree']
+
+
+def capa_visible(ref: str) -> str:
+    capa_id = resolver_capa(ref)['id']
+    if capa_id not in indice_de_capas(_arbol()):
+        raise ValueError(f"La capa '{ref[:MAX_REFERENCIA]}' no está disponible en el visor.")
+    return capa_id
+
+
+def expandir_capas(refs: list[str], arbol: Optional[list[dict]] = None) -> tuple[list[str], list[str]]:
+    grupos = {k: v for k, v in indice_de_nodos(arbol if arbol is not None else _arbol(), incluir_grupos=True).items() if v['tipo'] == 'grupo'}
+    capas: list[str] = []
+    for ref in refs:
+        capas += grupos[ref]['hojas'] if ref in grupos else [capa_visible(ref)]
+    capas = list(dict.fromkeys(capas))
+    if len(capas) <= MAX_CAPAS:
+        return capas, []
+    return capas[:MAX_CAPAS], [f'El grupo tiene {len(capas)} capas; el mapa muestra las primeras {MAX_CAPAS}.']
 
 
 def años_de(capa: str) -> list[int]:
@@ -73,12 +95,12 @@ def nombres_claros(arbol: list[dict]) -> dict[str, str]:
 
 
 def _contar_capas(nodo: dict) -> int:
-    return int(es_capa(nodo)) + sum(_contar_capas(h) for h in nodo.get('children') or [])
+    return len(hojas_visibles(nodo))
 
 
 def _buscar_tema(nodos: list[dict], buscado: str) -> Optional[dict]:
     for nodo in nodos:
-        if es_capa(nodo):
+        if es_capa(nodo) or nodo.get('hiddenInMenu'):
             continue
         if buscado in {normalizar(nodo.get('label') or ''), normalizar(nodo.get('id') or '')}:
             return nodo
@@ -90,9 +112,9 @@ def _buscar_tema(nodos: list[dict], buscado: str) -> Optional[dict]:
 
 def temas_del_arbol(arbol: list[dict], tema: str = '') -> dict:
     if not tema:
-        grupos = [g for g in arbol if not es_capa(g)]
+        grupos = [g for g in arbol if not es_capa(g) and not g.get('hiddenInMenu')]
         return {'temas': [
-            {'tema': g.get('label', '').strip(), 'capas': _contar_capas(g), 'subtemas': [h.get('label', '').strip() for h in g.get('children') or [] if not es_capa(h)][:MAX_SUBTEMAS]}
+            {'tema': g.get('label', '').strip(), 'capas': _contar_capas(g), 'subtemas': [h.get('label', '').strip() for h in g.get('children') or [] if not es_capa(h) and _contar_capas(h)][:MAX_SUBTEMAS]}
             for g in grupos if _contar_capas(g)
         ]}
     nodo = _buscar_tema(arbol, normalizar(tema))
@@ -102,7 +124,7 @@ def temas_del_arbol(arbol: list[dict], tema: str = '') -> dict:
     return {
         'tema': nodo.get('label', '').strip(),
         'subtemas': [{'subtema': h.get('label', '').strip(), 'capas': _contar_capas(h)} for h in hijos if not es_capa(h) and _contar_capas(h)][:MAX_SUBTEMAS],
-        'capas': [{'id': h['id'], 'nombre': h.get('label')} for h in hijos if es_capa(h)][:MAX_CAPAS_TEMA],
+        'capas': [{'id': h['id'], 'nombre': h.get('label')} for h in hijos if es_capa(h) and not h.get('hiddenInMenu')][:MAX_CAPAS_TEMA],
     }
 
 
@@ -122,7 +144,7 @@ def buscar_capas(
     """Busca capas del mapa por tema. Úsala primero: da el id que piden las demás."""
     with como_error_de_tool():
         capas = buscar_capas_en_arbol(texto.strip())
-        claros = nombres_claros(get_cached_state()['tree'])
+        claros = nombres_claros(_arbol())
     return [{'id': c['id'], 'nombre': claros.get(c['id'], c['label'])} for c in capas[:MAX_CAPAS]]
 
 
@@ -145,6 +167,7 @@ def cifras(
 ) -> dict:
     """Cuenta los elementos de una capa; con agrupar, el reparto por clase. Regresa el año usado."""
     with como_error_de_tool():
+        capa = capa_visible(capa)
         year = year or año_comun([capa])
         datos = _layer_stats(layer=capa, field=None, group_by=agrupar, municipio=municipio, municipios=None, year=year, month=None, top=MAX_CLASES)
     capa_resuelta = datos.get('layer') or {}
@@ -161,9 +184,13 @@ def crear_mapa(
 ) -> dict:
     """Crea el mapa con esas capas; el visor lo abre solo. Regresa el año usado."""
     with como_error_de_tool():
+        capas, avisos = expandir_capas(capas)
         year = year or año_comun(capas)
         datos = _create_map(layers=capas, municipio=municipio, year=year)
-    return {**_solo(datos, 'url', 'avisos'), **({'year': year} if year else {})}
+    resultado = _solo(datos, 'url', 'avisos')
+    if avisos:
+        resultado['avisos'] = [*(resultado.get('avisos') or []), *avisos]
+    return {**resultado, **({'year': year} if year else {})}
 
 
 @mcp_lite.tool(annotations=ESCRITURA, timeout=TIMEOUT_TOOL_S)
@@ -175,6 +202,7 @@ def comparar(
 ) -> dict:
     """Compara una capa en dos años, lado a lado; el visor lo abre solo. Regresa los años usados."""
     with como_error_de_tool():
+        capa = capa_visible(capa)
         year_a, year_b = años_a_comparar(capa, year_a, year_b)
         datos = _create_swipe(layer=capa, year_a=year_a, year_b=year_b, municipio=municipio)
     return {**_solo(datos, 'url', 'avisos'), 'years': [year_a, year_b]}

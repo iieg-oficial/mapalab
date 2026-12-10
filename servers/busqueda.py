@@ -32,7 +32,15 @@ def variantes(palabra: str) -> set[str]:
     return formas | {s for f in tuple(formas) for s in SINONIMOS.get(f, ())}
 
 
-def indice_de_capas(tree: list[dict]) -> dict[str, dict]:
+def hojas_visibles(node: dict) -> list[str]:
+    if node.get('hiddenInMenu'):
+        return []
+    if not node.get('children'):
+        return [node['id']] if es_capa(node) else []
+    return list(dict.fromkeys(h for hijo in node['children'] for h in hojas_visibles(hijo)))
+
+
+def indice_de_nodos(tree: list[dict], incluir_grupos: bool = False) -> dict[str, dict]:
     index: dict[str, dict] = {}
 
     def walk(nodes: list[dict], parent_path: list[str]) -> None:
@@ -40,12 +48,21 @@ def indice_de_capas(tree: list[dict]) -> dict[str, dict]:
             if node.get('hiddenInMenu'):
                 continue
             path = parent_path + [node['label']]
-            if es_capa(node) and node['id'] not in index:
-                index[node['id']] = {'node': node, 'path': path}
+            if node['id'] not in index:
+                if es_capa(node):
+                    index[node['id']] = {'node': node, 'path': path, 'tipo': 'capa'}
+                elif incluir_grupos and node.get('children'):
+                    hojas = hojas_visibles(node)
+                    if hojas:
+                        index[node['id']] = {'node': node, 'path': path, 'tipo': 'grupo', 'hojas': hojas}
             walk(node.get('children') or [], path)
 
     walk(tree, [])
     return index
+
+
+def indice_de_capas(tree: list[dict]) -> dict[str, dict]:
+    return indice_de_nodos(tree)
 
 
 def _campos(entrada: dict) -> list[tuple[int, set[str]]]:
