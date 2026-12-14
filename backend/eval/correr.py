@@ -92,6 +92,8 @@ def _calificar(turno: dict, esperado: dict) -> dict:
         args_ok = bool(set(_capas_de(llamada['argumentos'])) & set(esperado['capas']))
         if esperado.get('municipio'):
             args_ok = args_ok and _municipio_ok(llamada['argumentos'], esperado['municipio'])
+        if esperado.get('year'):
+            args_ok = args_ok and str(llamada['argumentos'].get('year')) == esperado['year']
         if esperado.get('years'):
             args_ok = args_ok and sorted(str(llamada['argumentos'].get(k)) for k in ('year_a', 'year_b')) == sorted(esperado['years'])
     prompts = [v.get('prompt_eval_count') or 0 for v in vueltas]
@@ -140,6 +142,7 @@ def _resumen(resultados: list[dict]) -> dict[str, Any]:
         'args_ok_pct': round(100 * sum(r['args_ok'] for r in con_args) / len(con_args)) if con_args else None,
         'pregunto_pct': round(100 * sum(r['pregunto'] for r in resultados) / len(resultados)),
         'vueltas_prom': round(statistics.mean(r['vueltas'] for r in resultados), 2),
+        'vueltas_max': max(r['vueltas'] for r in resultados),
         'p50_s': _percentil(segundos, 0.5),
         'p95_s': _percentil(segundos, 0.95),
         'prompt_max': max(r['prompt_max'] for r in resultados),
@@ -168,9 +171,9 @@ def _borrar_shares(ids: list[str]) -> int:
     return borrados
 
 
-async def correr(archivo: Path, salida: Path, solo: Optional[str]) -> None:
+async def correr(archivo: Path, salida: Path, solo: Optional[str], ajustes: dict, etiqueta: Optional[str]) -> None:
     datos = yaml.safe_load(archivo.read_text(encoding='utf-8'))
-    opciones = datos['opciones']
+    opciones = {**datos['opciones'], **ajustes}
     resultados = []
     for caso in datos['preguntas']:
         if solo and caso['id'] != solo:
@@ -184,6 +187,7 @@ async def correr(archivo: Path, salida: Path, solo: Optional[str]) -> None:
         print(json.dumps({k: resultado[k] for k in ('id', 'tool_ok', 'args_ok', 'vueltas', 'segundos', 'tools')}, ensure_ascii=False), flush=True)
     reporte = {
         'fecha': datetime.now().isoformat(timespec='seconds'),
+        'etiqueta': etiqueta,
         'modelo': await _modelo(),
         'opciones': {**asistente.OPCIONES_MODELO, **opciones},
         'keep_alive': asistente.KEEP_ALIVE,
@@ -204,5 +208,12 @@ if __name__ == '__main__':
     parser.add_argument('--preguntas', type=Path, default=Path(__file__).with_name('preguntas.yaml'))
     parser.add_argument('--salida', type=Path, default=Path('/tmp/eval'))
     parser.add_argument('--solo')
+    parser.add_argument('--modelo')
+    parser.add_argument('--semilla', type=int)
+    parser.add_argument('--muestreo', type=json.loads, default={}, help='JSON con opciones de Ollama')
+    parser.add_argument('--etiqueta')
     args = parser.parse_args()
-    asyncio.run(correr(args.preguntas, args.salida, args.solo))
+    if args.modelo:
+        settings.ASISTENTE_MODELO = args.modelo
+    ajustes = {**args.muestreo, **({'seed': args.semilla} if args.semilla is not None else {})}
+    asyncio.run(correr(args.preguntas, args.salida, args.solo, ajustes, args.etiqueta))

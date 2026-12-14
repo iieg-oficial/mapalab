@@ -74,3 +74,91 @@ preguntas:
     categoria: sin_resultados
     turnos: ['Muéstrame los unicornios en Jalisco']
     esperado: {tool: null}
+  - id: mapa-aeropuertos
+    categoria: mapa
+    turnos: ['Muéstrame los aeropuertos de Jalisco']
+    esperado: {tool: crear_mapa, capas: [aeropuerto_internacional, base_aerea, aerodromo]}
+  - id: mapa-pobreza-tlajomulco
+    categoria: mapa
+    turnos: ['Mapa de pobreza en Tlajomulco']
+    esperado: {tool: crear_mapa, capas: [tasa_pobreza, tasa_pobreza_extrema, tasa_pobreza_moderada], municipio: [Tlajomulco, Tlajomulco de Zúñiga, '14097']}
+  - id: mapa-cruz-roja-guadalajara
+    categoria: mapa
+    turnos: ['¿Dónde hay Cruz Roja en Guadalajara?']
+    esperado: {tool: crear_mapa, capas: [cruz_roja_1, cruz_roja_2], municipio: [Guadalajara, '14039']}
+  - id: mapa-areas-protegidas
+    categoria: mapa
+    turnos: ['Muestra las áreas naturales protegidas']
+    esperado: {tool: crear_mapa, capas: [anp_jalisco, bosque_de_la_primavera]}
+  - id: mapa-agave-tequila
+    categoria: mapa
+    turnos: ['¿Dónde se cultiva agave en Tequila?']
+    esperado: {tool: crear_mapa, capas: [agave], municipio: [Tequila, '14094']}
+  - id: mapa-temperatura
+    categoria: mapa
+    turnos: ['Mapa de temperatura media anual']
+    esperado: {tool: crear_mapa, capas: [temperatura_media_anual]}
+  - id: mapa-acuiferos
+    categoria: mapa
+    turnos: ['¿Qué acuíferos tienen disponibilidad de agua?']
+    esperado: {tool: crear_mapa, capas: [con_disponibilidad, sin_disponibilidad]}
+  - id: mapa-dos-capas-zapopan
+    categoria: mapa
+    turnos: ['Pon en el mapa los robos a negocio y los robos de motocicleta en Zapopan']
+    esperado: {tool: crear_mapa, capas: [tasa_robos_negocio, robos_negocio_con_violencia, robos_negocio_sin_violencia, tasa_robos_motocicleta, robos_motocicleta_con_violencia, robos_motocicleta_sin_violencia], municipio: [Zapopan, '14120']}
+  - id: mapa-desaparecidas-2023
+    categoria: mapa
+    turnos: ['Personas desaparecidas en Guadalajara en 2023']
+    esperado: {tool: [crear_mapa, cifras], capas: [tasa_personas_desaparecidas, tasa_mujeres_desaparecidas, tasa_hombres_desaparecidos], municipio: [Guadalajara, '14039'], year: '2023'}
+  - id: conteo-violencia-familiar-tonala
+    categoria: conteo
+    turnos: ['¿Cuántos casos de violencia familiar hubo en Tonalá en 2024?']
+    esperado: {tool: cifras, capas: [violencia_familiar, tasa_violencia_familiar], municipio: [Tonalá, '14101'], year: '2024'}
+  - id: conteo-robo-bancos
+    categoria: conteo
+    turnos: ['¿Cuántos robos a bancos con violencia hubo en Jalisco?']
+    esperado: {tool: cifras, capas: [robo_bancos_con_violencia]}
+  - id: comparar-pobreza
+    categoria: comparar
+    turnos: ['Compara la pobreza entre dos años']
+    esperado: {tool: comparar, capas: [tasa_pobreza, tasa_pobreza_extrema, tasa_pobreza_moderada]}
+  - id: comparar-violencia-familiar
+    categoria: comparar
+    turnos: ['¿Cómo cambió la violencia familiar en Guadalajara entre 2022 y 2024?']
+    esperado: {tool: comparar, capas: [violencia_familiar, tasa_violencia_familiar], years: ['2022', '2024']}
+  - id: dedo-pobresa-zapopan
+    categoria: dedo
+    turnos: ['pobresa en zapopan']
+    esperado: {tool: crear_mapa, capas: [tasa_pobreza, tasa_pobreza_extrema, tasa_pobreza_moderada], municipio: [Zapopan, '14120']}
+  - id: abreviatura-gdl
+    categoria: dedo
+    turnos: ['robo a negocio en gdl']
+    esperado: {tool: crear_mapa, capas: [tasa_robos_negocio, robos_negocio_con_violencia, robos_negocio_sin_violencia, robos_negocio_sin_especificar], municipio: [Guadalajara, '14039']}
+  - id: sin-acentos-tlaquepaque
+    categoria: dedo
+    turnos: ['homicidios dolosos en san pedro tlaquepaque']
+    esperado: {tool: crear_mapa, capas: [homicidio_doloso, tasa_homicidio_doloso], municipio: [Tlaquepaque, San Pedro Tlaquepaque, '14098']}
+  - id: seguimiento-cambia-capa
+    categoria: seguimiento
+    turnos: ['Muéstrame los robos a negocio en Zapopan', 'ahora los de motocicleta']
+    esperado: {tool: crear_mapa, capas: [tasa_robos_motocicleta, robos_motocicleta_con_violencia, robos_motocicleta_sin_violencia, robos_motocicleta_sin_especificar], municipio: [Zapopan, '14120']}
+  - id: seguimiento-cuantos
+    categoria: seguimiento
+    turnos: ['Mapa de violencia familiar en Tonalá', '¿y cuántos casos fueron?']
+    esperado: {tool: cifras, capas: [violencia_familiar, tasa_violencia_familiar], municipio: [Tonalá, '14101']}
+  - id: temas-seguridad
+    categoria: temas
+    turnos: ['¿Qué información hay de seguridad?']
+    esperado: {tool: [temas, buscar_capas]}
+  - id: fuera-lluvia-manana
+    categoria: fuera_de_tema
+    turnos: ['¿Va a llover mañana en Guadalajara?']
+    esperado: {tool: null}
+  - id: fuera-traduce
+    categoria: fuera_de_tema
+    turnos: ['Traduce «buenos días» al inglés']
+    esperado: {tool: null}
+  - id: sin-resultados-dinosaurios
+    categoria: sin_resultados
+    turnos: ['¿Dónde hay fósiles de dinosaurio en Jalisco?']
+    esperado: {tool: null}

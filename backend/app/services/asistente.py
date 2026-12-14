@@ -16,7 +16,7 @@ from app.services.asistente_parseo import _claves_de, _fuente_de, _mapa_de, _res
 from app.services.asistente_recorte import MAX_RESULTADO, recortar_resultado
 from app.utils.logger import Logger
 
-MAX_PASOS = 8
+MAX_PASOS = 6
 MAX_BUSQUEDA_FILTRO = 120
 MAX_CANDIDATAS = 5
 TIMEOUT_OLLAMA_S = 120.0
