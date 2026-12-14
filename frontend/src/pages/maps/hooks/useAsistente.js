@@ -6,7 +6,7 @@ import { useShareSerializer } from '@pages/maps/hooks/useShareSerializer';
 import { historialPara } from '@pages/maps/hooks/historialAsistente';
 import { borrarConversacion, guardarConversacion, leerConversacion, limpiarContexto } from '@pages/maps/hooks/conversacionAsistente';
 
-const INTERCAMBIO_INICIAL = { pasos: [], texto: '', url: '', fuentes: [], error: '', activo: true, aplicado: false, contexto: null, idConsulta: '', valoracion: 0 };
+const INTERCAMBIO_INICIAL = { pasos: [], texto: '', url: '', fuentes: [], error: '', activo: true, aplicado: false, contexto: null, idConsulta: '', valoracion: 0, cola: 0 };
 
 const FORMATO = new Intl.NumberFormat('es-MX');
 
@@ -81,9 +81,19 @@ export const useAsistente = () => {
         contadorRef.current += 1;
         const id = contadorRef.current;
         const historial = historialPara(intercambiosRef.current);
-        setIntercambios(lista => [...lista.map(i => ({ ...i, activo: false })), { ...INTERCAMBIO_INICIAL, id, pregunta }]);
+        setIntercambios(lista => [...lista.map(i => ({ ...i, activo: false, cola: 0 })), { ...INTERCAMBIO_INICIAL, id, pregunta }]);
         const pendientes = [];
+        let enCola = false;
         const manejar = (evento) => {
+            if (evento.tipo === 'cola') {
+                enCola = true;
+                actualizar(id, () => ({ cola: evento.posicion }));
+                return;
+            }
+            if (enCola) {
+                enCola = false;
+                actualizar(id, () => ({ cola: 0 }));
+            }
             if (evento.tipo === 'consulta') {
                 actualizar(id, () => ({ idConsulta: evento.id }));
             } else if (evento.tipo === 'paso') {
@@ -108,7 +118,7 @@ export const useAsistente = () => {
             if (controlador.signal.aborted) return;
             actualizar(id, () => ({ error: err.message }));
         }
-        if (!controlador.signal.aborted) actualizar(id, () => ({ activo: false }));
+        if (!controlador.signal.aborted) actualizar(id, () => ({ activo: false, cola: 0 }));
     }, [cancelar, aplicarMapa, actualizar]);
 
     const deshacer = useCallback((id) => {

@@ -8,7 +8,7 @@ import httpx
 from app.config import settings
 from app.services.ventana_eventos import VentanaEventos
 
-RESULTADOS = ('ok', 'respaldo', 'error')
+RESULTADOS = ('ok', 'respaldo', 'error', 'ocupado')
 MINIMO_PARA_P95 = 3
 TIMEOUT_PING_S = 2.0
 
@@ -39,13 +39,15 @@ def snapshot(ping: bool = True) -> dict[str, Any]:
         return {'status': 'ok', 'configurado': False}
     eventos = _ventana.eventos()
     por_tipo = {t: sum(1 for e in eventos if e.get('type') == t) for t in RESULTADOS}
-    tiempos = [int(e['ms']) for e in eventos if e.get('type') != 'error' and isinstance(e.get('ms'), (int, float))]
+    tiempos = [int(e['ms']) for e in eventos if e.get('type') in ('ok', 'respaldo') and isinstance(e.get('ms'), (int, float))]
     p95_s = round(_p95(tiempos) / 1000, 1) if len(tiempos) >= MINIMO_PARA_P95 else None
     problemas = []
     if ping and not _ollama_responde():
         problemas.append('Ollama no responde')
     if por_tipo['error'] >= settings.ASISTENTE_SALUD_ERRORES_MAX:
         problemas.append(f"{por_tipo['error']} consultas fallidas")
+    if por_tipo['ocupado'] >= settings.ASISTENTE_SALUD_ERRORES_MAX:
+        problemas.append(f"{por_tipo['ocupado']} consultas sin turno")
     if p95_s is not None and p95_s > settings.ASISTENTE_SALUD_P95_MAX_S:
         problemas.append(f'p95 de {p95_s} s')
     if por_tipo['respaldo'] >= settings.ASISTENTE_SALUD_RESPALDOS_MAX:

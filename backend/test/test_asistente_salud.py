@@ -87,3 +87,15 @@ def test_responder_emite_id_consulta_lo_manda_al_mcp_y_registra(ventana, monkeyp
     assert encabezados == [eventos[0]['id']]
     assert eventos[-1]['tipo'] == 'error'
     assert salud.snapshot()['error'] == 1
+
+
+def test_consultas_sin_turno_degradan_sin_entrar_al_p95(ventana) -> None:
+    for ms in (5000, 6000, 7000):
+        salud.record('ok', ms)
+    salud.record('ocupado', 90000)
+    salud.record('ocupado', 90000)
+    estado = salud.snapshot()
+    assert estado['status'] == 'degraded'
+    assert estado['ocupado'] == 2
+    assert estado['p95_s'] == 7.0
+    assert '2 consultas sin turno' in estado['detail']

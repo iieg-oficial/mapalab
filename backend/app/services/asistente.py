@@ -8,6 +8,7 @@ import httpx
 
 from app.config import settings
 from app.services import asistente_alcance as alcance
+from app.services import asistente_cola as cola
 from app.services import asistente_guardia as guardia
 from app.services.asistente_mcp import _llamar_tool, _tools_ollama
 from app.services import asistente_registro as registro
@@ -172,8 +173,20 @@ async def responder(
     medidas = metricas if metricas is not None else []
     inicio = time.monotonic()
     yield _evento('consulta', id=id_consulta)
-    async for linea in _responder(pregunta, historial, opciones, medidas, {HEADER_CONSULTA: id_consulta, HEADER_ORIGEN: origen}, estado):
-        yield linea
+    turno = cola.Turno()
+    try:
+        try:
+            async for posicion in turno.esperar():
+                yield _evento('cola', posicion=posicion)
+        except cola.Ocupado:
+            estado['resultado'] = 'ocupado'
+            yield _evento('error', mensaje=cola.OCUPADO)
+        else:
+            medidas.append({'tipo': 'cola', 'espera_ms': int((time.monotonic() - inicio) * 1000)})
+            async for linea in _responder(pregunta, historial, opciones, medidas, {HEADER_CONSULTA: id_consulta, HEADER_ORIGEN: origen}, estado):
+                yield linea
+    finally:
+        turno.soltar()
     latencia_ms = int((time.monotonic() - inicio) * 1000)
     salud.record(estado['resultado'], latencia_ms)
     registro.registrar(registro.consulta_de(

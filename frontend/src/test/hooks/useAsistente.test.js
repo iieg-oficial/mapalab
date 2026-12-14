@@ -116,6 +116,51 @@ describe('historial del asistente', () => {
     });
 });
 
+describe('cola del asistente', () => {
+    beforeEach(() => {
+        preguntarAsistente.mockReset();
+        localStorage.clear();
+    });
+
+    const esperarEnCola = (eventos) => {
+        let soltar;
+        const pausa = new Promise(r => { soltar = r; });
+        preguntarAsistente.mockImplementationOnce(async (_, { onEvento }) => {
+            onEvento({ tipo: 'cola', posicion: 2 });
+            onEvento({ tipo: 'cola', posicion: 1 });
+            await pausa;
+            eventos.forEach(onEvento);
+        });
+        return () => soltar();
+    };
+
+    it.each([
+        ['paso', { tipo: 'paso', tool: 'buscar', etiqueta: 'Buscando', estado: 'inicio' }],
+        ['texto', { tipo: 'texto', contenido: 'Hola' }],
+        ['error', { tipo: 'error', mensaje: 'El asistente está ocupado. Intenta en un momento.' }],
+    ])('expone la posición y la quita al llegar %s', async (_caso, evento) => {
+        const soltar = esperarEnCola([evento]);
+        const { result } = renderHook(() => useAsistente());
+        let promesa;
+        act(() => { promesa = result.current.preguntar('uno'); });
+        await act(async () => {});
+        expect(result.current.intercambios[0].cola).toBe(1);
+        expect(result.current.ocupado).toBe(true);
+        await act(async () => { soltar(); await promesa; });
+        expect(result.current.intercambios[0].cola).toBe(0);
+    });
+
+    it('limpiar quita la cola en espera', async () => {
+        esperarEnCola([]);
+        const { result } = renderHook(() => useAsistente());
+        act(() => { result.current.preguntar('uno'); });
+        await act(async () => {});
+        expect(result.current.intercambios[0].cola).toBe(1);
+        act(() => result.current.limpiar());
+        expect(result.current.intercambios).toEqual([]);
+    });
+});
+
 describe('lineaFuente', () => {
     it('formatea y omite partes ausentes', () => {
         expect(lineaFuente(fuente)).toBe('Fuente: Hospitales · Guadalajara · 2024 → 2');

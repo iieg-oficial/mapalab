@@ -40,3 +40,19 @@ describe('AsistentePanel valoración', () => {
         expect(botones()).toHaveLength(0);
     });
 });
+
+describe('AsistentePanel cola', () => {
+    it.each([
+        [1, 'En fila: 1 persona antes'],
+        [3, 'En fila: 3 personas antes'],
+    ])('muestra la posición %i mientras espera', (cola, texto) => {
+        render(<AsistentePanel {...base} texto="" activo={true} cola={cola} />);
+        expect(screen.getByText(texto)).toBeTruthy();
+        expect(screen.queryByText('Pensando…')).toBeNull();
+    });
+
+    it('no la muestra sin cola o terminado', () => {
+        render(<AsistentePanel {...base} texto="" activo={false} cola={2} />);
+        expect(screen.queryByText(/En fila/)).toBeNull();
+    });
+});
