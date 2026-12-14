@@ -23,9 +23,9 @@ const guardar = (valor) => {
     }
 };
 
-export const fijarMinimapaEncendido = (valor) => {
+export const fijarMinimapaEncendido = (valor, { persistir = true } = {}) => {
     encendido = !!valor;
-    guardar(encendido);
+    if (persistir) guardar(encendido);
     oyentes.forEach(oyente => oyente());
 };
 

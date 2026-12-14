@@ -55,3 +55,37 @@ def test_filtra_dentro_de_los_permitidos(indice):
 
 def test_nada_que_buscar(indice):
     assert buscar(indice, 'de la') == [] and buscar(indice, 'xyzqwe') == []
+
+
+ARBOL_SALUD = [
+    {'id': 'salud', 'label': 'Salud', 'children': [
+        {'id': 'acceso', 'label': 'Acceso a servicios de salud', 'children': [
+            capa('carencia', 'Carencia por acceso a los servicios de salud (%)'),
+        ]},
+        {'id': 'est', 'label': 'Establecimientos de salud', 'children': [
+            {'id': 'n1', 'label': 'Primer nivel', 'children': [
+                capa('cij_1', 'Centros de Integración Juvenil'),
+                capa('imss_1', 'IMSS'),
+                capa('ss_1', 'Secretaría de Salud'),
+            ]},
+            {'id': 'n2', 'label': 'Segundo nivel', 'children': [
+                capa('cij_2', 'Centros de Integración Juvenil'),
+                capa('ss_2', 'Secretaría de Salud'),
+            ]},
+        ]},
+    ]},
+]
+
+
+def test_centros_de_salud_trae_primero_a_la_secretaria() -> None:
+    ids = buscar(indice_de_capas(ARBOL_SALUD), 'centros de salud')
+    assert ids[:2] == ['ss_1', 'ss_2']
+    assert 'carencia' not in ids
+
+
+def test_centros_de_salud_de_primer_nivel() -> None:
+    assert buscar(indice_de_capas(ARBOL_SALUD), 'centros de salud primer nivel')[0] == 'ss_1'
+
+
+def test_centros_de_integracion_juvenil_sigue_encontrandose() -> None:
+    assert buscar(indice_de_capas(ARBOL_SALUD), 'centros de integracion juvenil')[:2] == ['cij_1', 'cij_2']

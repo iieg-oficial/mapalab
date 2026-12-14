@@ -19,6 +19,7 @@ const REVELADOS = {
 };
 
 const TAMANOS = {
+    xs: { boton: 'size-5', icono: 'size-3.5' },
     sm: { boton: 'size-6', icono: 'size-4.5' },
     pastilla: { boton: 'size-8', icono: 'size-5' },
     md: { boton: 'size-10', icono: 'size-7' },
