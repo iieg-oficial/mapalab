@@ -3,7 +3,7 @@
     "description": "Mapa interactivo de Jalisco con capas geoespaciales. La herramienta oficial para visualizar y analizar información territorial del estado.",
     "license": "MIT",
     "author": "Edgar Alejandro Villarreal Padilla <edgar.villarreal@iieg.gob.mx>",
-    "version": "2.13.3",
+    "version": "2.13.4",
     "private": true,
     "type": "module",
     "scripts": {
@@ -72,7 +72,7 @@
         "lint-staged": "^16.4.0",
         "playwright": "^1.62.1",
         "rollup-plugin-visualizer": "^7.0.1",
-        "vite": "8.2.4",
+        "vite": "8.2.6",
         "vitest": "4.1.10"
     },
     "overrides": {
