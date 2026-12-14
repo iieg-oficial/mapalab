@@ -52,6 +52,7 @@ class Settings(BaseSettings):
     MAPALAB_SESSION_HOURS: int = Field(default=8)
     ASISTENTE_OLLAMA_URL: Optional[str] = Field(default=None)
     ASISTENTE_MODELO: Optional[str] = Field(default=None)
+    ASISTENTE_EMBEDDINGS_MODELO: Optional[str] = Field(default=None)
     ASISTENTE_MCP_URL: Optional[str] = Field(default=None)
     ASISTENTE_SALUD_VENTANA_MINUTOS: int = Field(default=30)
     ASISTENTE_SALUD_P95_MAX_S: float = Field(default=45.0)

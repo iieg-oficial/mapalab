@@ -9,7 +9,7 @@ from app.databases.factory import DatabaseFactory
 from app.repositories.layers_repository import LayersRepository
 from app.services.layer_tree_service import get_cached_state
 
-from servers.busqueda import buscar, indice_de_capas
+from servers.busqueda import buscar, fusionar, indice_de_capas
 from servers.estadisticas import layer_stats as _layer_stats
 from servers.layers import describe_layer as _describe_layer
 from servers.municipios import con_bbox, list_municipios, resolve_municipios
@@ -19,6 +19,7 @@ from servers.resolve import (
 )
 from servers.servidor import LECTURA, TIMEOUT_TOOL_S, como_error_de_tool, mcp
 from servers.tabla import FiltroTabla, layer_table as _layer_table
+from servers.vectores import cercanas
 
 ID_CAPA = "Id de la capa (el que devuelve search_layers). Ej: 'homicidio_doloso'."
 
@@ -27,12 +28,12 @@ def buscar_capas_en_arbol(q: str, th: str = '') -> list[dict]:
     index = indice_de_capas(get_cached_state()['tree'])
     if th:
         del_tema = [item['id'] for item in search_by_theme(theme=th, limit=200)]
-        ids = buscar(index, q, permitidos=del_tema) if q else del_tema
+        ids = fusionar(buscar(index, q, permitidos=del_tema), cercanas(index, q, permitidos=del_tema)) if q else del_tema
     else:
         conn = DatabaseFactory.get_connection(DatabaseType.MAPALAB)
         with conn.get_session() as session:
             exacta = LayersRepository.find_layer_by_slug_or_alias(session, q)
-        ids = ([exacta.id] if exacta is not None else []) + buscar(index, q)
+        ids = ([exacta.id] if exacta is not None else []) + fusionar(buscar(index, q), cercanas(index, q))
     results: list[dict] = []
     for layer_id in dict.fromkeys(ids):
         entry = index.get(layer_id)

@@ -16,6 +16,7 @@ SINONIMOS = {
 GENERICAS = frozenset({'centro'})
 PESO_ETIQUETA, PESO_CLAVE, PESO_TAG, PESO_RUTA = 4, 3, 3, 1
 MAX_SUFIJO = 3
+RRF_K = 60
 _SEPARADOR = re.compile(r'[^a-z0-9]+')
 
 
@@ -114,3 +115,11 @@ def buscar(index: dict[str, dict], query: str, permitidos: Optional[Iterable[str
         return []
     mejor = max(p[0] for p in puntuadas)
     return [p[3] for p in sorted((p for p in puntuadas if p[0] == mejor), reverse=True)]
+
+
+def fusionar(*listas: list[str]) -> list[str]:
+    puntos: dict[str, float] = {}
+    for lista in listas:
+        for posicion, layer_id in enumerate(lista):
+            puntos[layer_id] = puntos.get(layer_id, 0.0) + 1 / (RRF_K + posicion + 1)
+    return sorted(puntos, key=lambda layer_id: -puntos[layer_id])
