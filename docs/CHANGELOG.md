@@ -6,6 +6,13 @@ está en [`changelog/v1.md`](changelog/v1.md).
 El formato esta basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto se adhiere a [Versionado Semantico](https://semver.org/lang/es/).
 
+## [2.12.20] - 2026-12-14
+
+### Corregido
+
+- CVEs HIGH de Trivy en el frontend: `react-router` 8.3.0 → 8.5.3, `vite` 8.2.0 → 8.2.4, `dompurify` → 3.5.x, `nanoid` → 3.3.x y `source-map-js` → 1.2.x.
+- CVEs del demo de video (`demo/video`): `cross-spawn` → 7.1.x y `ws` → 8.23.0 por override (lo fija `@remotion/renderer`).
+
 ## [2.12.19] - 2026-12-08
 
 ### Corregido
