@@ -69,7 +69,7 @@
         "lint-staged": "^16.4.0",
         "playwright": "^1.62.1",
         "rollup-plugin-visualizer": "^7.0.1",
-        "vite": "8.2.4",
+        "vite": "8.2.6",
         "vitest": "4.1.10"
     },
     "overrides": {
