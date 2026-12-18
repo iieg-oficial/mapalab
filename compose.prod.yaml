@@ -35,7 +35,7 @@ services:
     restart: unless-stopped
 
   docker-socket-proxy:
-    image: dhi.io/nginx:1.31.9-alpine3.24
+    image: dhi.io/nginx:1.31.11-alpine3.24
     container_name: mapalab-docker-socket-proxy
     user: "101:101"
     group_add:
