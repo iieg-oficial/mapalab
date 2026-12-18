@@ -6,14 +6,18 @@ está en [`changelog/v1.md`](changelog/v1.md).
 El formato esta basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto se adhiere a [Versionado Semantico](https://semver.org/lang/es/).
 
-## [2.12.21] - 2026-12-18
+## [2.13.5] - 2026-12-18
+
+En `production` salió como 2.12.21 (hotfix #291).
 
 ### Corregido
 
 - Imagen base `nginx` 1.30.6-alpine → 1.30.9-alpine: CVEs CRITICAL de nginx y HIGH de libxml2, libxslt y OpenSSL (Trivy).
 - `dhi.io/nginx` 1.31.9 → 1.31.11-alpine3.24: CVE-2026-107494 (OpenSSL, HIGH).
 
-## [2.12.20] - 2026-12-14
+## [2.13.4] - 2026-12-14
+
+En `production` salió como 2.12.20 (hotfix #286).
 
 ### Corregido
 
@@ -21,14 +25,18 @@ y este proyecto se adhiere a [Versionado Semantico](https://semver.org/lang/es/)
 - CVEs del demo de video (`demo/video`): `cross-spawn` → 7.1.x y `ws` → 8.23.0 por override (lo fija `@remotion/renderer`).
 - `vite` 8.2.4 → 8.2.6 en el frontend y 8.2.0 → 8.2.6 en el widget: CVE-2026-140097 (CRITICAL), ejecución remota de código en el dev server expuesto con `--host`. Trivy no lo detecta porque el aviso solo vive en el repo de vite.
 
-## [2.12.19] - 2026-12-08
+## [2.13.3] - 2026-12-08
+
+En `production` salió como 2.12.19 (hotfix #281).
 
 ### Corregido
 
 - La selección por municipio dice AMG (Área Metropolitana de Guadalajara) en lugar de ZMG, como
   el documento de la fuente.
 
-## [2.12.18] - 2026-12-08
+## [2.13.2] - 2026-12-08
+
+En `production` salió como 2.12.18 (hotfix #278).
 
 ### Cambiado
 
@@ -40,14 +48,9 @@ y este proyecto se adhiere a [Versionado Semantico](https://semver.org/lang/es/)
 - La búsqueda del backend (`GET /layers/search`) y las del MCP (`search_layers`, por tema) omiten
   las capas ocultas en el menú y todo lo que cuelga de ellas.
 
-## [2.12.17] - 2026-12-07
+## [2.13.1] - 2026-12-07
 
-### Cambiado
-
-- Con un municipio, región o la ZMG seleccionados, el botón de la vista por municipio se pinta en
-  naranja: relleno `#FFF2E5`, contorno y texto `#FF8300`.
-
-## [2.12.16] - 2026-12-07
+En `production` salió como 2.12.16 (hotfix #272) y 2.12.17 (#275); abajo 2.12.16 ya era el arreglo del CI.
 
 ### Agregado
 
@@ -55,6 +58,28 @@ y este proyecto se adhiere a [Versionado Semantico](https://semver.org/lang/es/)
   muestra la ruta y cuántas capas tiene, y al desplegarla se activan sus capas desde ahí.
 - La nota al pie de las estadísticas («* …») aparece también en las estadísticas del panel de capas
   activas y en el panel desmontable, como en el modal de detalle.
+
+### Cambiado
+
+- Con un municipio, región o la ZMG seleccionados, el botón de la vista por municipio se pinta en
+  naranja: relleno `#FFF2E5`, contorno y texto `#FF8300`.
+
+## [2.13.0] - 2026-12-04
+
+### Agregado
+
+- MCP lite en `/mapalab/mcp-lite` para modelos chicos self-host: cinco tools (`buscar_capas`,
+  `municipio`, `cifras`, `crear_mapa`, `comparar`) con descripciones de una frase y respuestas
+  recortadas, ~2.2 k caracteres contra ~19 k del MCP completo. Usa las mismas funciones que
+  `/mapalab/mcp`, que no cambia.
+
+## [2.12.16] - 2026-12-04
+
+### Corregido
+
+- CI corre en todos los PR, también en los que no cambian archivos (bajadas de `production` a
+  `staging` y `develop` con solo commits de merge): sin `paths-ignore`, `alcance` decide y
+  `test / test` reporta aunque se salte, y el PR ya no queda bloqueado.
 
 ## [2.12.15] - 2026-12-04
 

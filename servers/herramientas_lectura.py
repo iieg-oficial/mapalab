@@ -23,6 +23,33 @@ from servers.tabla import FiltroTabla, layer_table as _layer_table
 ID_CAPA = "Id de la capa (el que devuelve search_layers). Ej: 'homicidio_doloso'."
 
 
+def buscar_capas_en_arbol(q: str, th: str = '') -> list[dict]:
+    index = indice_de_capas(get_cached_state()['tree'])
+    if th:
+        del_tema = [item['id'] for item in search_by_theme(theme=th, limit=200)]
+        ids = buscar(index, q, permitidos=del_tema) if q else del_tema
+    else:
+        conn = DatabaseFactory.get_connection(DatabaseType.MAPALAB)
+        with conn.get_session() as session:
+            exacta = LayersRepository.find_layer_by_slug_or_alias(session, q)
+        ids = ([exacta.id] if exacta is not None else []) + buscar(index, q)
+    results: list[dict] = []
+    for layer_id in dict.fromkeys(ids):
+        entry = index.get(layer_id)
+        if not entry:
+            continue
+        wms = entry['node'].get('wmsConfig') or {}
+        path = entry['path'][:-1]
+        results.append({
+            'id': layer_id,
+            'label': entry['node'].get('label'),
+            'slug': entry['node'].get('slug'),
+            'workspace': wms.get('workspace'),
+            'path': ' > '.join(path) if path else None,
+        })
+    return results
+
+
 @mcp.tool(title='Buscar capas', annotations=LECTURA, timeout=TIMEOUT_TOOL_S)
 def search_layers(
     query: str = Field(default='', max_length=MAX_REFERENCIA, description="Palabras, id o slug a buscar; sin acentos y en plural también sirve. Ej: 'homicidio', 'escuelas primarias', 'tasa_brecha_salarial'. Vacío si solo filtras por theme."),
@@ -47,30 +74,7 @@ def search_layers(
     with como_error_de_tool():
         if not q and not th:
             raise ValueError("Pasa 'query' (texto o id) o 'theme' (área). Ej: search_layers(query=\"homicidio\").")
-        index = indice_de_capas(get_cached_state()['tree'])
-        if th:
-            del_tema = [item['id'] for item in search_by_theme(theme=th, limit=200)]
-            ids = buscar(index, q, permitidos=del_tema) if q else del_tema
-        else:
-            conn = DatabaseFactory.get_connection(DatabaseType.MAPALAB)
-            with conn.get_session() as session:
-                exacta = LayersRepository.find_layer_by_slug_or_alias(session, q)
-            ids = ([exacta.id] if exacta is not None else []) + buscar(index, q)
-    results: list[dict] = []
-    for layer_id in dict.fromkeys(ids):
-        entry = index.get(layer_id)
-        if not entry:
-            continue
-        wms = entry['node'].get('wmsConfig') or {}
-        path = entry['path'][:-1]
-        results.append({
-            'id': layer_id,
-            'label': entry['node'].get('label'),
-            'slug': entry['node'].get('slug'),
-            'workspace': wms.get('workspace'),
-            'path': ' > '.join(path) if path else None,
-        })
-    return results[:limit]
+        return buscar_capas_en_arbol(q, th)[:limit]
 
 
 @mcp.tool(title='Municipios de Jalisco', annotations=LECTURA, timeout=TIMEOUT_TOOL_S)

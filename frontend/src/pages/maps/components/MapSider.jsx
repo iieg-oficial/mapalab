@@ -96,6 +96,7 @@ const MapSider = ({ className = '' }) => {
     const navigate = useNavigate();
 
     const treatAsMobile = isMobile || isZenMode || lockMode === 'mobile';
+    const menusMobile = isMobile || (lockMode === 'mobile' && !isZenMode);
 
     useAutoOpenEventoFromUrl({ setAutoOpenMenuId, setIsHovered });
     useAbrirMapasBaseConTema({ setAutoOpenMenuId, setIsHovered, abrirSider: treatAsMobile && !isOpen ? toggleSider : null });
@@ -118,10 +119,10 @@ const MapSider = ({ className = '' }) => {
         if (treatAsMobile && isOpen && openMenusCount === 0) closeSider();
     });
 
-    const width = treatAsMobile ? (isOpen ? expandedWidth : mobileWidth) : (isHovered ? expandedWidth : collapsedWidth);
     const isExpanded = treatAsMobile
         ? isOpen
         : (lockMode === 'expanded' ? true : isHovered);
+    const width = treatAsMobile ? (isOpen ? expandedWidth : mobileWidth) : (isExpanded ? expandedWidth : collapsedWidth);
 
     const handleToggleTools = useCallback(() => {
         if (!areMeasurementToolsVisible) trackMeasurementPanelOpen();
@@ -222,6 +223,7 @@ const MapSider = ({ className = '' }) => {
         <>
             <aside
                 ref={siderRef}
+                data-map-sider
                 className={[
                     'absolute top-4 left-4 z-20 max-md:z-22 flex flex-col',
                     'max-h-[calc(100dvh-2rem)] bg-white shadow-[0_5px_20px_#1A26641A] rounded-[10px] overflow-visible',
@@ -274,15 +276,15 @@ const MapSider = ({ className = '' }) => {
                     />
                     <div {...getContainerProps({ className: `flex-1 flex flex-col gap-3 px-3 ${HIDDEN_SCROLLBAR}` })}>
                         <div className="bg-[#F9FBFF] rounded-[8px] py-2 flex flex-col gap-3">
-                            {!isExpanded && <MenuGroup items={[createSearchItem({ onClick: requestSearchFocus })]} isMobileView={treatAsMobile} autoOpenMenuId={autoOpenMenuId} clearAutoOpenMenu={clearAutoOpenMenu} />}
-                            <MenuGroup items={menuItems.slice(0, baseItemsEnd)} isMobileView={treatAsMobile} autoOpenMenuId={autoOpenMenuId} clearAutoOpenMenu={clearAutoOpenMenu} />
+                            {!isExpanded && <MenuGroup items={[createSearchItem({ onClick: requestSearchFocus })]} isMobileView={menusMobile} autoOpenMenuId={autoOpenMenuId} clearAutoOpenMenu={clearAutoOpenMenu} />}
+                            <MenuGroup items={menuItems.slice(0, baseItemsEnd)} isMobileView={menusMobile} autoOpenMenuId={autoOpenMenuId} clearAutoOpenMenu={clearAutoOpenMenu} />
                         </div>
                         {!treatAsMobile && eventCount > 0 && (
                             <div className="flex flex-col gap-2">
-                                <MenuGroup items={menuItems.slice(baseItemsEnd, eventItemsEnd)} isMobileView={treatAsMobile} autoOpenMenuId={autoOpenMenuId} clearAutoOpenMenu={clearAutoOpenMenu} />
+                                <MenuGroup items={menuItems.slice(baseItemsEnd, eventItemsEnd)} isMobileView={menusMobile} autoOpenMenuId={autoOpenMenuId} clearAutoOpenMenu={clearAutoOpenMenu} />
                             </div>
                         )}
-                        <MenuGroup items={menuItems.slice(eventItemsEnd)} isMobileView={treatAsMobile} autoOpenMenuId={autoOpenMenuId} clearAutoOpenMenu={clearAutoOpenMenu} />
+                        <MenuGroup items={menuItems.slice(eventItemsEnd)} isMobileView={menusMobile} autoOpenMenuId={autoOpenMenuId} clearAutoOpenMenu={clearAutoOpenMenu} />
                     </div>
                 </>)}
 

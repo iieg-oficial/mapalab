@@ -1,4 +1,4 @@
-import { tokenize, variants, sharesVariant } from './searchTerms';
+import { tokenize, variants, sharesVariant, GENERIC } from './searchTerms';
 
 const WEIGHTS = { label: 5, tags: 5, aliases: 5, path: 2 };
 const KIND = { exact: 10, prefix: 6, typo: 5 };
@@ -86,6 +86,9 @@ export const scoreIndex = (index, query) => {
     query.words.forEach(word => {
         let points = bestForWord(word, index.fields, wordKind);
         if (!points) points = bestForWord(word, index.fields, typoKind);
+        if (Array.from(word.forms).some(form => GENERIC.has(form))) {
+            points = Math.min(points, WEIGHTS.path * KIND.exact);
+        }
         if (points) {
             covered += 1;
             score += points;

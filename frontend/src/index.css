@@ -137,6 +137,44 @@ html::-webkit-scrollbar-thumb:hover {
     -webkit-mask-image: linear-gradient(to bottom, black 90%, transparent 100%);
 }
 
+@property --asistente-angulo {
+    syntax: '<angle>';
+    inherits: true;
+    initial-value: 0deg;
+}
+
+@keyframes asistente-giro {
+    to { --asistente-angulo: 360deg; }
+}
+
+.asistente-borde::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    padding: inherit;
+    border-radius: inherit;
+    pointer-events: none;
+    background: conic-gradient(
+        from var(--asistente-angulo),
+        var(--color-purple),
+        #FFFFFF,
+        var(--color-orange),
+        #D9DEE3,
+        var(--color-purple)
+    );
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .asistente-borde {
+        animation: asistente-giro 8s linear infinite;
+    }
+
+    .asistente-borde[data-quieto] {
+        animation-play-state: paused;
+    }
+}
+
 @keyframes notice-marquee {
     0% { transform: translateX(0); }
     100% { transform: translateX(-50%); }
