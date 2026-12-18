@@ -45,7 +45,7 @@ ENV VITE_BASE_PATH=$VITE_BASE_PATH \
 
 RUN npm run build
 
-FROM nginx:1.30.6-alpine
+FROM nginx:1.30.9-alpine
 RUN apk upgrade --no-cache
 COPY nginx/nginx-main.conf /etc/nginx/nginx.conf
 COPY nginx/nginx.conf /etc/nginx/conf.d/default.conf

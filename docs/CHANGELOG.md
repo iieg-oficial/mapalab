@@ -6,6 +6,15 @@ está en [`changelog/v1.md`](changelog/v1.md).
 El formato esta basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto se adhiere a [Versionado Semantico](https://semver.org/lang/es/).
 
+## [2.13.5] - 2026-12-18
+
+En `production` salió como 2.12.21 (hotfix #291).
+
+### Corregido
+
+- Imagen base `nginx` 1.30.6-alpine → 1.30.9-alpine: CVEs CRITICAL de nginx y HIGH de libxml2, libxslt y OpenSSL (Trivy).
+- `dhi.io/nginx` 1.31.9 → 1.31.11-alpine3.24: CVE-2026-107494 (OpenSSL, HIGH).
+
 ## [2.13.4] - 2026-12-14
 
 En `production` salió como 2.12.20 (hotfix #286).
